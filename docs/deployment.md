@@ -11,8 +11,7 @@ Requirements for the host:
 | Requirement | Why |
 | --- | --- |
 | HTTPS (or `localhost`) | Web Serial and service workers need a secure context. |
-| Serve `sw.js` with `Cache-Control: no-cache` | So browsers notice new versions; the IDE still only switches when the user chooses to update. |
-| Serve `offline-manifest.json` with `Cache-Control: no-cache` | The service worker compares versions with it. |
+| Recommended: `Cache-Control: no-cache` for `index.html`, `sw.js` and `offline-manifest.json` | New versions reach browsers sooner. Not essential: browsers check `sw.js` without using the HTTP cache, and the service worker fetches `offline-manifest.json` and every file with `cache: 'no-store'`, so hosts that cannot set headers (such as GitHub Pages) still work. The IDE only switches version when the user chooses to update. |
 | Hashed files in `assets/` may be cached for a long time | Their names change with their contents. |
 | Correct `Content-Type` for `.js`, `.css`, `.json`, `.svg`, `.uf2` (`application/octet-stream`) | Standard static hosting does this. |
 | Do not send `Permissions-Policy: serial=()` | That would block Web Serial. |
@@ -33,6 +32,21 @@ Bundled libraries (picozero, micropython-ssd1306) need no network. Other catalog
 fetched by the browser directly from PyPI (`pypi.org`, `files.pythonhosted.org`); both send
 `Access-Control-Allow-Origin: *`, so no mirror or proxy service is needed. Each download is checked
 against the hash in the catalogue. PyPI receives an ordinary file request and no project code.
+
+## Trial on GitHub Pages
+
+A trial copy is published at **https://raspberrypilearning.github.io/pico-ide/**.
+`.github/workflows/pages.yml` runs the typecheck, unit tests and production build for every pull
+request and every push to `main`, and publishes each push to `main`. The hardware and end-to-end
+suites need a Pico and Chrome, so run them locally before merging ([testing.md](testing.md)).
+
+- The site is public even though the repository is private (access-controlled Pages sites need
+  GitHub Enterprise Cloud).
+- GitHub serves it with its own caching headers, which the IDE copes with (see above), and receives
+  visitors' IP addresses as part of serving it.
+- Browser storage is separate for each web address. Projects made on the trial address stay there,
+  so before the IDE moves to its final address, testers need to export their projects and import
+  them at the new one. Choose the final address before launch.
 
 ## Browser and device policy prerequisites (DEP 04)
 
