@@ -1,0 +1,60 @@
+# Builds and tests every pull request and every push to main. Pushes to main are
+# then published to GitHub Pages as the public trial:
+# https://raspberrypilearning.github.io/pico-ide/
+#
+# The hardware and end-to-end suites need a Pico and Chrome, so they are run
+# locally before merging (docs/testing.md).
+name: Build and publish the trial
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      # Pinned PyPI distributions and MicroPython firmware; `npm run assets` checks their hashes.
+      - uses: actions/cache@v6
+        with:
+          path: libraries/cache
+          key: libraries-${{ hashFiles('libraries/recipes/*.json', 'libraries/firmware.json') }}
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
+      - if: github.ref == 'refs/heads/main'
+        uses: actions/upload-pages-artifact@v5
+        with:
+          path: dist
+
+  deploy:
+    if: github.ref == 'refs/heads/main'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    concurrency:
+      group: pages
+      cancel-in-progress: false
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v5

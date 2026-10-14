@@ -38,7 +38,7 @@ driving the real IDE against the Pico). See `testing.md`.
 | OFF 02 | Done | Blockly media, blocks, generators, styles, translations, help, starters, libraries and firmware are served locally; system fonts; no CDN, API, licence check or analytics. |
 | OFF 03 | Done | Status bar and Offline dialog show app status; each library shows *Works offline / Saved for offline use / Needs internet*. Missing packages do not block other work. |
 | OFF 04 | Done | New versions download into a separate cache and switch only after verification (E "interrupted update…"); no update while running or busy; storage errors, cleared data and incomplete copies reported with advice (E "missing offline files…"); persistent storage requested. |
-| DEP 01 | Done† | Static HTTPS-ready build with the full offline workflow. Not yet deployed to a public host. |
+| DEP 01 | Done† | Static HTTPS-ready build with the full offline workflow. Public trial on GitHub Pages (`raspberrypilearning.github.io/pico-ide`); the final host and address are not chosen yet. |
 | DEP 02 | Later | Notes in `deployment.md`. |
 | DEP 03 | Later | Launch-method assessment in `deployment.md` (file:// is not a secure context; a localhost launcher needs a prototype). |
 | DEP 04 | Partial | Prerequisites and policies documented in `deployment.md`; the IDE explains blocked serial access. Not yet tested as a standard non-administrator user. |
