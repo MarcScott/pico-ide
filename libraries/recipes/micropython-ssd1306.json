@@ -1,0 +1,33 @@
+{
+  "id": "micropython-ssd1306",
+  "name": "micropython-ssd1306",
+  "version": "0.3",
+  "summary": "Driver for small SSD1306 OLED displays (128x64 or 128x32) connected with I2C or SPI. Show text, lines and shapes.",
+  "license": "MIT",
+  "licenseNote": "MIT, as declared in the package metadata (micropython-ssd1306 0.3 by Stefan Lehmann, https://github.com/stlehmann/micropython-ssd1306). The distribution does not include a licence file.",
+  "homepage": "https://github.com/stlehmann/micropython-ssd1306",
+  "source": {
+    "type": "pypi",
+    "project": "micropython-ssd1306",
+    "filename": "micropython-ssd1306-0.3.tar.gz",
+    "url": "https://files.pythonhosted.org/packages/01/d0/0841d47772962c80af3ab178ef062ed2cd524cb99eb38463e669428402a8/micropython-ssd1306-0.3.tar.gz",
+    "sha256": "d00cae1ff680e6ae504e258e700f002874b0d924b1a604253b6ea63144b58289"
+  },
+  "files": [{ "from": "micropython-ssd1306-0.3/ssd1306.py", "to": "/lib/ssd1306.py" }],
+  "provides": ["ssd1306"],
+  "dependencies": [],
+  "boards": ["pico", "pico_w", "pico2", "pico2_w"],
+  "micropython": "1.19.0",
+  "bundled": true,
+  "tested": [
+    {
+      "board": "pico",
+      "firmware": "1.29.0",
+      "date": "2026-10-13",
+      "scope": "import",
+      "notes": "Installed and imported. The example needs an SSD1306 display, which was not attached."
+    }
+  ],
+  "exampleNeeds": "An SSD1306 OLED display (128x64, I2C). Connect SDA to GP0 (pin 1), SCL to GP1 (pin 2), VCC to 3V3(OUT) (pin 36) and GND to GND (pin 3).",
+  "example": "from machine import Pin, I2C\nimport ssd1306\n\n# Display on I2C0: SDA = GP0, SCL = GP1\ni2c = I2C(0, sda=Pin(0), scl=Pin(1))\noled = ssd1306.SSD1306_I2C(128, 64, i2c)\n\noled.fill(0)\noled.text('Hello, Pico!', 0, 0)\noled.text('ssd1306 works', 0, 16)\noled.rect(0, 32, 128, 32, 1)\noled.show()\nprint('Text shown on the display')\n"
+}

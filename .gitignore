@@ -1,0 +1,15 @@
+node_modules
+dist
+*.log
+
+# Downloaded by `npm run assets` (pinned and hash-checked), then built into public/
+libraries/cache
+public/blockly-media
+public/firmware
+public/libraries
+public/licenses.json
+
+# Test output, and the Pico's own files kept safe during end-to-end runs
+test-results
+playwright-report
+tests/.board-backup

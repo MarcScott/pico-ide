@@ -1,0 +1,27 @@
+{
+  "id": "picozero",
+  "name": "picozero",
+  "version": "0.6.1",
+  "summary": "Beginner-friendly classes for LEDs, buttons, buzzers, sensors, servos and motors on the Raspberry Pi Pico. Used by the Detect and Do blocks.",
+  "license": "MIT",
+  "licenseFrom": "picozero-0.6.1.dist-info/licenses/LICENSE.md",
+  "homepage": "https://picozero.readthedocs.io/",
+  "source": {
+    "type": "pypi",
+    "project": "picozero",
+    "filename": "picozero-0.6.1-py3-none-any.whl",
+    "url": "https://files.pythonhosted.org/packages/4b/0f/73103f0f9e6a26d3b3c57607421cd4e2723ac986b35ae80e97b68d6cb71a/picozero-0.6.1-py3-none-any.whl",
+    "sha256": "90882e1f87e2b349e88a93f4de13b0141ab243a8058e2c4a6fae5d3e287c3a02"
+  },
+  "files": [
+    { "from": "picozero/__init__.py", "to": "/lib/picozero/__init__.py" },
+    { "from": "picozero/picozero.py", "to": "/lib/picozero/picozero.py" }
+  ],
+  "provides": ["picozero"],
+  "dependencies": [],
+  "boards": ["pico", "pico_w", "pico2", "pico2_w"],
+  "micropython": "1.19.0",
+  "bundled": true,
+  "tested": [{ "board": "pico", "firmware": "1.29.0", "date": "2026-10-13", "scope": "example" }],
+  "example": "from picozero import pico_led, pico_temp_sensor\nfrom time import sleep\n\n# Blink the onboard LED three times, then print the chip temperature.\nfor i in range(3):\n    pico_led.on()\n    sleep(0.3)\n    pico_led.off()\n    sleep(0.3)\n\nprint('Chip temperature:', round(pico_temp_sensor.temp, 1), 'C')\n"
+}

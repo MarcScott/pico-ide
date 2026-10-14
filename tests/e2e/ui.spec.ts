@@ -1,0 +1,152 @@
+/**
+ * @license
+ * Copyright 2026 Raspberry Pi Foundation
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+// Interface acceptance checks: connection errors (AT 01), keyboard use
+// (AT 12), a test locale (AT 15) and independent directions (AT 18).
+import { test, expect, type Page } from '@playwright/test';
+import { SerialPort } from 'serialport';
+import { installSerialBridge, type Bridge } from './serial-bridge';
+import { PORT, connect, consoleOut, status } from './helpers';
+
+let bridge: Bridge | null = null;
+test.afterEach(async ({ page }) => {
+  await page.close();
+  await bridge?.close();
+  bridge = null;
+});
+
+async function settings(page: Page) {
+  await page.getByRole('button', { name: /More options|Móŕé óþţíóñš/ }).click();
+  await page.getByRole('menuitem').filter({ hasText: /Settings|Šéţţíñĝš/ }).click();
+  return page.getByRole('dialog').last();
+}
+
+test.describe('AT 01: connection problems give useful messages', () => {
+  test.skip(!PORT, 'Set PICO_PORT');
+  test('closing the chooser is not an error', async ({ page, context }) => {
+    bridge = await installSerialBridge(context, PORT!);
+    await page.goto('/');
+    await page.evaluate(() => ((window as unknown as { __picoChooserCancel: boolean }).__picoChooserCancel = true));
+    await page.locator('header.toolbar').getByRole('button', { name: 'Connect', exact: true }).click();
+    await expect(consoleOut(page)).toContainText('No Pico was chosen.');
+    await expect(page.getByRole('alertdialog')).toHaveCount(0);
+    await expect(status(page)).toHaveText(/Connection problem|Not connected/);
+  });
+
+  test('a port used by another program explains what to do', async ({ page, context }) => {
+    bridge = await installSerialBridge(context, PORT!);
+    const other = await new Promise<SerialPort>((resolve, reject) => {
+      const sp = new SerialPort({ path: PORT!, baudRate: 115200, autoOpen: false, lock: true });
+      sp.open((e) => (e ? reject(e) : resolve(sp)));
+    });
+    try {
+      await page.goto('/');
+      await page.locator('header.toolbar').getByRole('button', { name: 'Connect', exact: true }).click();
+      const dialog = page.getByRole('alertdialog', { name: 'Could not connect' });
+      await expect(dialog).toContainText('being used by another program');
+      await expect(dialog).toContainText('Close other programs that might use the Pico, such as Thonny.');
+      await expect(dialog).toContainText('Your project is safe.');
+      await dialog.getByRole('button', { name: 'OK' }).click();
+    } finally {
+      await new Promise<void>((r) => other.close(() => r()));
+    }
+  });
+});
+
+test('AT 12: the core workflow works from the keyboard', async ({ page, context }) => {
+  test.skip(!PORT, 'Set PICO_PORT');
+  bridge = await installSerialBridge(context, PORT!);
+  await page.goto('/');
+  // Tab to Connect and press Enter.
+  for (let i = 0; i < 20; i++) {
+    await page.keyboard.press('Tab');
+    if ((await page.evaluate(() => document.activeElement?.textContent?.trim())) === 'Connect') break;
+  }
+  const outline = await page.evaluate(() => getComputedStyle(document.activeElement!).outlineStyle);
+  expect(outline).not.toBe('none'); // visible focus
+  await page.keyboard.press('Enter');
+  await expect(status(page)).toHaveText(/Pico ready/);
+  // Run with F5 and stop with Shift+F5.
+  await page.keyboard.press('F5');
+  await expect(status(page)).toHaveText(/Program running/);
+  await page.keyboard.press('Shift+F5');
+  await expect(consoleOut(page)).toContainText('Program stopped');
+  // Menus and dialogs: open with Enter, move with arrows, close with Escape.
+  await page.getByRole('button', { name: 'More options' }).focus();
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('menuitem').first()).toBeFocused();
+  await page.keyboard.press('End');
+  await page.keyboard.press('ArrowUp');
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('dialog', { name: 'About Pico IDE' })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'More options' })).toBeFocused();
+  // Errors are announced to screen readers.
+  await expect(page.locator('[role="status"][aria-live="polite"].sr-only')).toContainText(/Program stopped|Connected/);
+});
+
+test('AT 15: a test locale loads from translation files; programs do not change', async ({ page }) => {
+  await page.goto('/');
+  const before = await page.locator('.preview .cm-content').innerText();
+  const dialog = await settings(page);
+  await dialog.getByLabel('Show options for testing translations and layout').check();
+  await dialog.getByRole('combobox', { name: 'Language', exact: true }).selectOption('en-XA');
+  await dialog.getByRole('button').filter({ hasText: /Ðóñé|Done/ }).click();
+  // Interface and custom blocks are translated, including Detect and Do.
+  await expect(page.locator('header.toolbar')).toContainText('[Çóññéçţ');
+  await expect(page.locator('.blocklyToolbox')).toContainText('[Ðéţéçţ');
+  await expect(page.locator('.blocklyToolbox')).toContainText('[Ðó');
+  await expect(page.locator('.blockly-host')).toContainText('[ŵĥéñ ţĥé þŕóĝŕáɱ šţáŕţš');
+  // Longer text still fits: no horizontal scrolling of the toolbar.
+  const overflow = await page.locator('header.toolbar').evaluate((el) => el.scrollWidth > el.clientWidth + 1);
+  expect(overflow).toBe(false);
+  // Missing translations fall back to English.
+  await page.getByRole('button', { name: /More options|Móŕé óþţíóñš/ }).click();
+  await page.getByRole('menuitem').filter({ hasText: /Ĥéļþ|Help/ }).click();
+  await expect(page.getByRole('dialog').last()).toContainText('Getting started');
+  await page.keyboard.press('Escape');
+  // The generated Python is identical.
+  expect(await page.locator('.preview .cm-content').innerText()).toBe(before);
+  // Back to English.
+  const d2 = await settings(page);
+  await d2.getByRole('combobox').first().selectOption('en');
+  await d2.getByRole('button', { name: 'Done' }).click();
+  await expect(page.locator('header.toolbar')).toContainText('Connect');
+});
+
+test('AT 18: interface and blocks directions are set independently; code stays left to right', async ({ page }) => {
+  await page.goto('/');
+  const dialog = await settings(page);
+  await dialog.getByLabel('Show options for testing translations and layout').check();
+  await dialog.getByLabel('Interface direction').selectOption('rtl');
+  await dialog.getByLabel('Blocks direction').selectOption('ltr');
+  await dialog.getByRole('button', { name: 'Done' }).click();
+  expect(await page.evaluate(() => document.documentElement.dir)).toBe('rtl');
+  expect(await page.locator('.preview-code').getAttribute('dir')).toBe('ltr');
+  expect(await page.locator('.preview .cm-editor').evaluate((el) => getComputedStyle(el).direction)).toBe('ltr');
+  expect(await page.locator('.console-output').getAttribute('dir')).toBe('ltr');
+  // Sidebar is on the right in an RTL interface.
+  const side = await page.locator('aside.sidebar').boundingBox();
+  const main = await page.locator('.editor-area').boundingBox();
+  expect(side!.x).toBeGreaterThan(main!.x);
+  // Blocks left to right: toolbox on the left of the blocks area.
+  let toolbox = await page.locator('.blocklyToolbox').boundingBox();
+  let ws = await page.locator('.blocklyMainBackground').boundingBox();
+  expect(toolbox!.x).toBeLessThan(ws!.x + ws!.width / 2);
+  // Now blocks right to left while the interface is left to right.
+  const d2 = await settings(page);
+  await d2.getByLabel('Interface direction').selectOption('ltr');
+  await d2.getByLabel('Blocks direction').selectOption('rtl');
+  await d2.getByRole('button', { name: 'Done' }).click();
+  expect(await page.evaluate(() => document.documentElement.dir)).toBe('ltr');
+  toolbox = await page.locator('.blocklyToolbox').boundingBox();
+  ws = await page.locator('.blockly-host').boundingBox();
+  expect(toolbox!.x).toBeGreaterThan(ws!.x + ws!.width / 2);
+  const d3 = await settings(page);
+  await d3.getByLabel('Blocks direction').selectOption('auto');
+  await d3.getByRole('button', { name: 'Done' }).click();
+});

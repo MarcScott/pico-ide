@@ -1,0 +1,25 @@
+{
+  "id": "ide-test-incompatible",
+  "name": "ide-test-incompatible",
+  "version": "1.0",
+  "summary": "Test fixture: a package that needs firmware newer than any release, used to check that incompatible libraries are rejected before the Pico is changed.",
+  "license": "MIT",
+  "licenseNote": "Test fixture built from micropython-ssd1306 0.3 (MIT).",
+  "homepage": "https://github.com/stlehmann/micropython-ssd1306",
+  "source": {
+    "type": "pypi",
+    "project": "micropython-ssd1306",
+    "filename": "micropython-ssd1306-0.3.tar.gz",
+    "url": "https://files.pythonhosted.org/packages/01/d0/0841d47772962c80af3ab178ef062ed2cd524cb99eb38463e669428402a8/micropython-ssd1306-0.3.tar.gz",
+    "sha256": "d00cae1ff680e6ae504e258e700f002874b0d924b1a604253b6ea63144b58289"
+  },
+  "files": [{ "from": "micropython-ssd1306-0.3/ssd1306.py", "to": "/lib/ide_test_incompatible.py" }],
+  "provides": ["ide_test_incompatible"],
+  "dependencies": [],
+  "boards": ["pico", "pico_w", "pico2", "pico2_w"],
+  "micropython": "99.0.0",
+  "bundled": true,
+  "hidden": true,
+  "tested": [],
+  "example": "import ide_test_incompatible\n"
+}

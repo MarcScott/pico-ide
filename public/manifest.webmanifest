@@ -1,0 +1,11 @@
+{
+  "name": "Pico Web IDE",
+  "short_name": "Pico IDE",
+  "description": "Program a Raspberry Pi Pico in MicroPython with blocks or Python.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f3f5f9",
+  "theme_color": "#1f7a3a",
+  "icons": [{ "src": "icons/icon.svg", "sizes": "any", "type": "image/svg+xml" }]
+}

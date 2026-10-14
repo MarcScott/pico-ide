@@ -1,0 +1,96 @@
+# Architecture
+
+The IDE is a static web app: Preact for the interface, Blockly 13.3.0 for blocks, CodeMirror 6
+for Python, fflate for zip files, and a hand-written service worker for offline use. The modules
+follow the boundaries in the requirements so transport and package behaviour can be tested without
+the interface.
+
+```
+src/
+  transport/   serial channel (Web Serial), MicroPython raw REPL protocol, connection manager
+  board/       board identification, pin profiles, verified filesystem operations
+  packages/    catalogue, recipe extraction, install planning, .mpy checks
+  project/     project model, local storage (IndexedDB), zip export/import, starters
+  blocks/      block definitions, pin field, components, toolbox, validation, generator
+  editor/      CodeMirror setup and MicroPython completions
+  i18n/        translation resources (UI and blocks), locale and direction
+  offline/     page side of the service worker (public/sw.js)
+  app/         application state and actions (connect, run, install, projects …)
+  ui/          interface components and dialogs
+tools/         build steps: library catalogue and firmware, assets, pseudo-locales
+libraries/     reviewed library recipes and the pinned firmware list
+```
+
+## Talking to the Pico
+
+- `WebSerialChannel` opens the port at 115200 baud, asserts DTR and runs a read loop. Unplugging
+  ends the loop and reports `device-lost`.
+- `RawRepl` implements MicroPython's raw REPL: Ctrl-A to enter, raw paste mode with flow control
+  for sending code, framed output (`stdout \x04 stderr \x04 >`), Ctrl-C interrupts and Ctrl-D soft
+  resets. Every wait has a timeout. The IDE stays in the raw REPL while connected; the console
+  runs commands with `exec(compile(…, 'single'))`, which prints expression values like the normal
+  REPL.
+- `ConnectionManager` owns the connection. Every board operation goes through `exclusive()`, a
+  queue, so REPL commands, file transfers and installs never interleave (CON 04). States:
+  disconnected, connecting, ready, busy, running, error.
+- Board helper code is wrapped in a function before it is sent, so it never adds names to the
+  user's Python session, and replies are marked with `\x1e` so they can be separated from anything
+  else a program prints.
+
+## Running a program
+
+1. Soft reset (clears variables, modules and timers; does not run `main.py`).
+2. Copy the project's other files to `/.pico-ide/run` (only files whose SHA-256 differs) and remove
+   stale modules there.
+3. Change into that folder and send the entry file through raw paste. The Pico's own `main.py` is
+   never written by Run (RUN 01). Tracebacks report the entry file as `<stdin>`, which the IDE maps
+   back to the file name; blocks programs map each line back to its block.
+4. Stop sends Ctrl-C up to three times and reports whether the program actually ended (RUN 02).
+
+## Writing files
+
+Files are written to `name.ide-tmp` in base64 chunks, hashed on the Pico with SHA-256, compared with
+the local hash, and only then renamed over the destination (atomic on littlefs). A journal in the
+browser records which files of a multi-file operation finished; leftovers and unfinished installs
+are found and repaired on the next connection (FILE 02, AT 09).
+
+## Libraries
+
+Reviewed recipes in `libraries/recipes` name a PyPI distribution, its SHA-256 and the runtime files
+to take from it. `tools/build-libraries.ts` downloads, checks and extracts them (no `setup.py` is
+run, native code is refused) and writes the catalogue with a hash for every file. Bundled packages
+are copied into the build for offline use; others are downloaded by the browser from PyPI on
+demand and stored in IndexedDB. On the Pico, `/lib/.pico-ide-packages.json` records which files the
+IDE installed, so updates and removals only touch IDE-owned files (PKG 07). Every check (board,
+firmware, dependencies, conflicts, space) happens before the first write (AT 05).
+
+## Blocks
+
+Components (LEDs, buttons …) are Blockly variables of a component type, created with a setup block
+that holds the pins. This gives rename, delete and name-clash checks for free and keeps component
+settings inside the saved workspace. The generator subclasses Blockly's Python generator, keeps
+Blockly's standard block generators except where MicroPython differs, and assembles the program
+itself (imports, setup, helpers, functions, events, `try … finally` cleanup).
+
+## Projects and storage
+
+Projects live in IndexedDB and are autosaved 400 ms after each change. If storage is unavailable
+the IDE keeps working in memory and says so. Export is a zip with `project.json` (format version,
+board, dependencies, component settings), `blocks.json` and the Python files, including a generated
+`main.py` for blocks projects so the export runs without the IDE (MODE 04). Import checks sizes,
+paths and versions, and never runs code or touches the Pico.
+
+## Offline
+
+`vite build` writes `offline-manifest.json` listing every file with its SHA-256. `public/sw.js`
+caches nothing until the user prepares offline use; it then downloads into a new cache, verifies
+every file and switches atomically. Navigation and asset requests are served from the active cache
+first. The page controls updates.
+
+## Translation and direction
+
+All interface text is in `src/i18n/locales/<lang>.json`; block text in `src/i18n/blocks/<lang>.json`
+(merged into `Blockly.Msg`). Keys are stable; missing keys fall back to English. Layout uses CSS
+logical properties. The interface direction and the Blocks direction can be set separately for
+RTL testing; code editors, the console and code samples are always left to right. Generated code
+and saved projects never depend on the interface language.

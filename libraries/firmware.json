@@ -1,0 +1,36 @@
+{
+  "micropython": "1.29.0",
+  "released": "2026-08-24",
+  "license": "MIT",
+  "source": "https://micropython.org/download/",
+  "boards": {
+    "pico": {
+      "file": "RPI_PICO-20260824-v1.29.0.uf2",
+      "url": "https://micropython.org/resources/firmware/RPI_PICO-20260824-v1.29.0.uf2",
+      "sha256": "e1160e602e277d85920adb5fe741435edccba9ba6ecadc85fdab75252eeff4e9",
+      "bundled": true,
+      "drive": "RPI-RP2"
+    },
+    "pico_w": {
+      "file": "RPI_PICO_W-20260824-v1.29.0.uf2",
+      "url": "https://micropython.org/resources/firmware/RPI_PICO_W-20260824-v1.29.0.uf2",
+      "sha256": "f918c0a082c6daf53e27998b7f990ba5f065db2e298b21a34024532a20786794",
+      "bundled": true,
+      "drive": "RPI-RP2"
+    },
+    "pico2": {
+      "file": "RPI_PICO2-20260824-v1.29.0.uf2",
+      "url": "https://micropython.org/resources/firmware/RPI_PICO2-20260824-v1.29.0.uf2",
+      "sha256": "6bfc5d110f293870f60150468dfeec8aec5323b57415a0b9a86e6c334e876e93",
+      "bundled": false,
+      "drive": "RP2350"
+    },
+    "pico2_w": {
+      "file": "RPI_PICO2_W-20260824-v1.29.0.uf2",
+      "url": "https://micropython.org/resources/firmware/RPI_PICO2_W-20260824-v1.29.0.uf2",
+      "sha256": "c49c7ed93eb7eeaaa78436b17bd4329e5d4ccbaebc1e79503ad75e0a29c4530e",
+      "bundled": false,
+      "drive": "RP2350"
+    }
+  }
+}

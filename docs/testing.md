@@ -1,0 +1,71 @@
+# Testing
+
+Three layers, from fastest to most realistic.
+
+## Unit tests (no hardware)
+
+```bash
+npm test
+```
+
+Vitest in Node with jsdom. Covers project archives and their safety limits, the MicroPython
+generator, block validation, the library catalogue and install planning, distribution extraction,
+`.mpy` checks, traceback parsing and explanations, translations, and the raw REPL protocol against
+a simulated board (split chunks, raw-paste flow control, UTF-8 boundaries, interrupts, a lost
+device).
+
+## Hardware tests (a Pico on USB)
+
+```bash
+PICO_PORT=/dev/cu.usbmodem11401 npm run test:hardware
+```
+
+Runs the transport, board filesystem, library installer and generator against a real Pico from
+Node (using `serialport`), without the browser. Includes running generated code for every standard
+block and every Core component block. The tests create and remove their own files; picozero is
+left installed in `/lib`.
+
+No display is attached to the test Pico, so the OLED display blocks run against a stand-in for the
+ssd1306 library (`DISPLAY_STUB` in `tests/fixtures/block-cases.ts`), put into `sys.modules` just
+before each program. It is a real `framebuf.FrameBuffer` and is given the real `I2C` object, so the
+drawing, the bus and the pins all go through the firmware; its `show()` prints how many pixels are
+lit and the box around them. The library tests also install the real library and check that a
+display program with nothing attached stops at the setup block with an I2C error that the IDE
+explains as a wiring problem.
+
+## End-to-end tests (Chrome and a Pico)
+
+```bash
+npm run dev                       # serves the IDE on http://localhost:5173
+npm run build && npm run preview  # serves the production build on :4173 (offline tests)
+PICO_PORT=/dev/cu.usbmodem11401 npx playwright test
+```
+
+Playwright drives the installed Google Chrome. Automation cannot click the browser's serial port
+chooser, so `tests/e2e/serial-bridge.ts` replaces `navigator.serial` with an object that forwards
+bytes to the same Pico through Node. Everything above the `SerialPort` object — the IDE's Web
+Serial channel, protocol, board code and interface — is the real code. The suites cover the
+acceptance scenarios AT 01–AT 18 that can be automated. Before the acceptance tests run, the
+Pico's own `main.py` and `hello.py` are copied to `tests/.board-backup` and the contents of
+`/backup` are recorded; afterwards the files are put back and anything the tests added is removed.
+The copies stay on disk if a run is interrupted or the Pico drops off USB (the startup test calls
+`machine.reset()`), and the next run puts them back before anything else (`global-setup.ts`).
+
+## Manual checks still needed
+
+| Check | Why it cannot be automated here |
+| --- | --- |
+| Real port chooser on each browser and OS (AT 01) | Browser UI outside the page |
+| Permission denied by policy on a managed browser (AT 01, DEP 04) | Needs a managed profile |
+| Physical behaviour of each Core component (QUAL 02) | Needs the parts wired up and a person watching |
+| OLED display blocks on a real SSD1306, 128 × 64 and 128 × 32 (QUAL 02) | Needs a display wired up and a person looking at it |
+| Power cycle by unplugging (AT 08, AT 09) | Tests use `machine.reset()` and closing the port instead |
+| Screen reader pass (AT 12, UX 03) | Needs VoiceOver/NVDA and a person |
+| Child usability evaluation (AT 17) | Needs representative children |
+| Standard non-administrator user, fresh profile (AT 14) | Tests use a fresh Chrome profile on an admin account |
+
+## Quick manual check in Chrome
+
+1. `npm run dev`, then open http://localhost:5173 in Chrome.
+2. Plug in the Pico, choose **Connect**, pick the Pico in the chooser.
+3. Choose **Run**: the onboard LED blinks. Choose **Stop**: it stops and switches off.

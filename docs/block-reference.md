@@ -1,0 +1,225 @@
+# Block reference (DEV 01)
+
+Every custom block, the MicroPython it generates, its inputs, defaults, ranges and units, and how
+values shown to children are converted for picozero 0.6.1 (and, for the OLED display, for
+micropython-ssd1306 0.3). Standard Blockly blocks (Logic, Loops, Math, Text, Lists, Variables,
+Functions, Colour) generate Blockly's Python, with the MicroPython fixes listed at the end.
+
+All generated programs share one layout: imports, component setup (once per component, before use),
+variables, helpers, functions, event handlers, then the "when the program starts" stack inside
+`try … finally`. The `finally` switches outputs off, waits 50 ms when PWM outputs are used (see
+"Stopping and cleanup") and releases every component.
+
+Pins are chosen from a dropdown that shows both numbers, for example **GP15 · pin 20**: the GP
+number is what MicroPython uses, the pin number is the physical header position.
+
+## Program structure
+
+| Block | Category | Generates | Notes |
+| --- | --- | --- | --- |
+| when the program starts | (always on the workspace) | the main stack | Exactly one; cannot be deleted. Blocks not joined to it, a function or an event are disabled and reported (BLK 07). |
+| repeat forever | Loops | `while True:` | Nothing can be attached below it. |
+| wait *seconds* | Loops | `sleep(s)` | Number, default 1, seconds. Negative values become 0 (`max(0, s)`). Blocks the program; events still run. |
+| wait until *condition* | Loops | `while not cond: sleep(0.01)` | Boolean. Checks 100 times a second; events still run. |
+
+## Detect
+
+| Block | picozero | Inputs and output | Conversion and notes |
+| --- | --- | --- | --- |
+| button *name* on pin *P* | `Button(P)` | GP pin (any header pin) | Internal pull-up, 20 ms debounce. Wire button between the pin and GND. |
+| *button* is pressed / released | `.is_pressed` / `.is_released` | → Boolean | |
+| when *button* is pressed / released | `.when_pressed` / `.when_released` = handler | statement input | Handler runs via `micropython.schedule` between other statements. The program keeps running after the start stack so events can fire (BLK 08). |
+| switch *name* on pin *P* | `Switch(P)` | GP pin | Pull-up, 20 ms debounce. |
+| *switch* is closed / open | `.is_closed` / `.is_open` | → Boolean | |
+| when *switch* is closed / opened | `.when_closed` / `.when_opened` | statement input | As button events. |
+| digital input *name* on pin *P* (connects to 3V3 / GND) | `DigitalInputDevice(P, pull_up=False/True)` | GP pin, wiring choice | "connects to 3V3" = pull-down, active high; "connects to GND" = pull-up, active low. |
+| *input* is active / inactive | `.is_active` / `.is_inactive` | → Boolean | |
+| when *input* becomes active / inactive | `.when_activated` / `.when_deactivated` | statement input | |
+| potentiometer *name* on pin *P* | `Potentiometer(P)` | GP26, GP27 or GP28 only (ADC) | Other pins are refused in the dialog and reported if typed into a project. |
+| *dial* percent / value 0 to 1 / voltage | `round(d.value * 100)` / `d.value` / `d.voltage` | → Number | percent: 0–100 integer; value: 0.0–1.0; voltage: 0–3.3 V (`value * 3.3`). |
+| chip temperature °C | `round(pico_temp_sensor.temp, 1)` | → Number, °C | Temperature of the RP2040/RP2350 die, not the room; labelled "chip temperature" (DEV 03). One decimal place. |
+| distance sensor *name* trigger *T* echo *E* up to *M* cm | `DistanceSensor(echo=E, trigger=T, max_distance=M/100)` | two GP pins; M: 2–400, default 100 cm | cm in the block → metres for picozero. Readings beyond M are reported as M. |
+| *sensor* distance cm | helper `distance_cm(sensor)` | → Number or `None` | `sensor.distance * 100`, one decimal place. **No echo gives `None`, never 0** (DEV 02). |
+| *sensor* got a reading | helper `got_reading(sensor)` | → Boolean | True if the last distance measurement worked. Use after measuring. If a `None` reaches arithmetic, the console explains it as a missing reading. |
+
+## Do
+
+| Block | picozero | Inputs | Conversion and notes |
+| --- | --- | --- | --- |
+| turn onboard LED on / off | `pico_led.on()` / `.off()` | | No setup needed. Works on Pico and Pico W (`Pin("LED")`). |
+| toggle onboard LED | `pico_led.toggle()` | | |
+| blink onboard LED *n* times, on *a* s, off *b* s | `pico_led.blink(on_time=a, off_time=b, n=n, wait=True)` | n default 3; a, b default 0.5 s | Waits until finished. n below 1 becomes 1 (picozero would blink forever for 0). |
+| onboard LED is on | `pico_led.is_active` | → Boolean | |
+| LED *name* on pin *P* | `LED(P)` (a `PWMLED`) | GP pin | Uses a PWM channel. Wire long leg → 330 Ω → pin, short leg → GND. |
+| RGB LED *name* red *R* green *G* blue *B* | `RGBLED(red=R, green=G, blue=B)` | three GP pins | Common cathode (longest leg to GND). Three PWM channels. |
+| buzzer *name* on pin *P* active / passive | `Buzzer(P)` / `PWMBuzzer(P)` | GP pin, kind | Active: on/off only. Passive: volume control (PWM). |
+| speaker *name* on pin *P* | `Speaker(P)` | GP pin | PWM. |
+| servo *name* on pin *P* | `Servo(P)` | GP pin | 1–2 ms pulses at 50 Hz. Power from VBUS (5 V). |
+| digital output *name* on pin *P* | `DigitalOutputDevice(P)` | GP pin | Relay modules, driver inputs. |
+| PWM output *name* on pin *P* | `PWMOutputDevice(P)` | GP pin | 100 Hz PWM, for example motor speed through a driver board. |
+| turn *x* on / off | `x.on()` / `x.off()` | LED, RGB LED, buzzer, digital or PWM output | RGB LED "on" is white. |
+| toggle *x* | `x.toggle()` | same | |
+| *x* is on | `x.is_active` | → Boolean | |
+| blink *x* *n* times, on *a* s, off *b* s | `x.blink(on_time=a, off_time=b, n=n, wait=True)` | LED, digital or PWM output | Waits until finished; n ≥ 1. |
+| keep blinking *x* on *a* s, off *b* s | `x.blink(on_time=a, off_time=b)` | LED, digital or PWM output | Runs in the background (timer); the next block runs at once. "turn on/off" stops it. |
+| set *LED* brightness to *p* % | `led.brightness = p / 100` | p: 0–100, default 50 | % → 0.0–1.0. Literal values are converted when generating (50 → `0.5`); expressions use `max(0, min(100, p)) / 100`. |
+| keep fading *x* in *a* s, out *b* s | `x.pulse(fade_in_time=a, fade_out_time=b)` | LED or PWM output; default 1 s | Background. |
+| set *RGB* colour to *c* brightness *p* % | `rgb.value = rgb_value(c, p)` | Colour; p 0–100 | Helper turns `'#rrggbb'` and % into three 0–1 levels: `int(hex, 16) / 255 * p / 100`. |
+| beep *buzzer* *n* times, on *a* s, off *b* s | `b.beep(on_time=a, off_time=b, n=n, wait=True)` | buzzer | Waits until finished. |
+| set *buzzer* volume to *p* % | `b.volume = p / 100` | passive buzzer only | An active buzzer here is reported as an error before Run. |
+| play note *N* on *speaker* for *s* s volume *v* % | `spk.play('n', s, volume=v/100)` | note C4–C6 (with sharps), s default 0.5, v default 50 | Waits until finished. Note names are not translated. |
+| play *f* Hz on *speaker* for *s* s volume *v* % | `spk.play(f, s, volume=v/100)` | f default 440 | picozero treats 1–128 as MIDI note numbers, so frequencies are kept at 131 Hz or more (`max(131, f)`); lower literals are flagged. |
+| stop sound on *speaker* | `spk.off()` | | |
+| move *servo* to minimum / middle / maximum | `.min()` / `.mid()` / `.max()` | | |
+| move *servo* to *p* % | `servo.value = p / 100` | p 0–100, default 50 | 0 % = minimum (1 ms), 100 % = maximum (2 ms). |
+| release *servo* | `servo.off()` | | Stops the pulses so it can be turned by hand. |
+| set *output* power to *p* % | `out.value = p / 100` | p 0–100 | |
+
+## Do: OLED display (micropython-ssd1306 0.3)
+
+These blocks drive an SSD1306 OLED display, 128 × 64 or 128 × 32 pixels, on I2C. They use the
+micropython-ssd1306 library, not picozero: a program with a display records
+`micropython-ssd1306 0.3` as a dependency, and Run offers to install it, as it does for picozero
+(PKG 05, PKG 06). The library's `SSD1306_I2C` class is a MicroPython `framebuf.FrameBuffer`:
+drawing changes a picture in the Pico's memory, and `show()` sends the picture over I2C.
+**Every block that changes the picture calls `show()` itself**, so children never need an
+"update the display" block. Each `show()` sends 1 KB for 128 × 64, about 25 ms at MicroPython's
+default 400 kHz, so a loop that draws with *n* blocks runs at most about 40 ÷ *n* times a second.
+
+Units and ranges for every display block:
+
+- **Positions**: x counts pixels from the left edge (0 to 127), y from the top edge (0 to 63, or 0
+  to 31 on 128 × 32). Anything outside is clipped, not an error.
+- **Whole pixels**: framebuf refuses decimals, so typed decimals are dropped when the code is made
+  (10.7 → `10`) and worked-out values are wrapped in `int()`.
+- **Text**: MicroPython's built-in 8 × 8 font. A line is 8 pixels high and 16 characters wide: 8
+  lines on 128 × 64, 4 on 128 × 32. The font only has printable ASCII (space to `~`). Anything else
+  is drawn as a checkerboard, one per byte, so an accented letter shows as two and an emoji as four.
+
+| Block | Generates | Inputs | Conversion and notes |
+| --- | --- | --- | --- |
+| OLED display *name* SDA *S* SCL *C* size *W×H* address *A* | `SSD1306_I2C(W, H, I2C(bus, sda=Pin(S), scl=Pin(C)), addr=A)`, with `from machine import I2C, Pin` and `from ssd1306 import SSD1306_I2C` | SDA: an SDA pin; SCL: an SCL pin; size 128×64 (default) or 128×32; address 0x3C (default) or 0x3D | The bus follows from the pins, as on the RP2040 and RP2350: GP0/1, 4/5, 8/9, 12/13, 16/17, 20/21 and GP28 are I2C0; GP2/3, 6/7, 10/11, 14/15, 18/19, GP22 and GP26/27 are I2C1. Even GP numbers are SDA and odd ones SCL; any SDA pin works with any SCL pin on the same bus. Pin dropdowns list only suitable pins and show the bus, for example **GP0 · pin 1 · I2C0**. The Add dialog picks a free neighbouring pair: GP0 (pin 1) and GP1 (pin 2) first. A label of 0x78 or 0x7A on the back of a display means 0x3C or 0x3D. Setting up talks to the display straight away, so a missing display stops the program on this block (see "Errors" below). |
+| show *value* on *display* line *n* | helper `show_text(display, value, n)` | value: anything (text, a number, a reading), default `'Hello!'`; n: 1–8 (1–4 on 128 × 32), default 1 | Clears line *n*'s 8-pixel band (`fill_rect(0, (n − 1) × 8, width, 8, 0)`), writes `str(value)` at x 0 with `text()`, then `show()`. Numbers look as `print()` shows them. More than 16 characters are cut off at the right edge. |
+| show big number *v* on *display* | helper `show_big_number(display, v)`, with `import framebuf` | Number, default 42 | Clears the display and draws the number in the middle, as big as it fits. Decimals are rounded to 2 places. The helper writes the number in the 8 × 8 font into a small `FrameBuffer` and copies each pixel as a square of *size* pixels, size = min(width ÷ (8 × characters), height ÷ 8). On 128 × 64: 1–2 characters at 8 times, 3 at 5, 4 at 4, 5 at 3, 6–8 at 2, 9–16 at 1. On 128 × 32: 1–4 characters at 4 times, 5 at 3, 6–8 at 2. |
+| clear *display* | `d.fill(0)`, `d.show()` | | Blank display. |
+| draw pixel at x *x* y *y* on *display* | `d.pixel(x, y, 1)`, `d.show()` | x, y: pixels; default the middle | |
+| draw line from x *x1* y *y1* to x *x2* y *y2* on *display* | `d.line(x1, y1, x2, y2, 1)`, `d.show()` | pixels; default corner to corner | Both ends are drawn. |
+| draw outline / filled rectangle at x *x* y *y* width *w* height *h* on *display* | `d.rect(x, y, w, h, 1)` / `d.fill_rect(x, y, w, h, 1)`, `d.show()` | x, y: top left corner; w, h: pixels, 1 or more; default half the display, in the middle | |
+| draw outline / filled circle at x *x* y *y* radius *r* on *display* | `d.ellipse(x, y, r, r, 1)` / `d.ellipse(x, y, r, r, 1, True)`, `d.show()` | x, y: centre; r: pixels, 0 or more; default a quarter of the display's height | framebuf has no circle, so the block draws an ellipse with equal radii. `ellipse` needs MicroPython 1.20 or later (the IDE pins 1.29.0; the library itself works from 1.19). A worked-out radius is stored first (`radius = int(…)`) so it is only worked out once, and a random radius still gives a circle. Radius 0 is one pixel. |
+
+Display programs keep running after the start stack, like programs with lights, so the picture
+stays until Stop. Stop clears the display (see "Stopping and cleanup").
+
+### Errors
+
+With no display, the wrong address, or loose wires, the setup block (or the next `show()`) fails
+inside the library with `OSError: [Errno 5] EIO`: the display did not answer. `[Errno 110]
+ETIMEDOUT` means something holds the bus low, for example SDA or SCL wired to GND. When an `OSError`
+5, 19 or 110 comes from inside `ssd1306.py`, the console shows the original error with the
+explanation "The Pico could not reach the OLED display. Check its wiring: GND to GND, VCC to
+3V3(OUT), and SDA and SCL to the pins your program uses. If the wiring is right, the display may
+use the other address: try 0x3D instead of 0x3C." The error's line leads back to the block. Other
+`OSError`s keep their general explanations.
+
+### Hardware example
+
+Wiring for a 4-pin 128 × 64 I2C module. The order of the pins differs between makers, so follow the
+labels on the display:
+
+| Display | Pico |
+| --- | --- |
+| GND | GND (pin 3) |
+| VCC or VDD | 3V3(OUT) (pin 36) |
+| SCL | GP1 (pin 2) |
+| SDA | GP0 (pin 1) |
+
+Blocks: *OLED display display1 SDA GP0 SCL GP1 size 128×64 address 0x3C*; then under *when the
+program starts*: *show "Hello, Pico!" on display1 line 1*, *draw outline rectangle at x 0 y 16
+width 128 height 48 on display1*, *draw filled circle at x 64 y 40 radius 16 on display1*, *wait 2
+seconds*, *show big number (chip temperature °C) on display1*. The text, a frame with a disc in
+it, and then the chip temperature in large digits should appear. The program part of the
+generated Python (helpers left out):
+
+```python
+from picozero import pico_temp_sensor
+from machine import I2C, Pin
+from ssd1306 import SSD1306_I2C
+from time import sleep
+import framebuf
+
+# Components
+display1 = SSD1306_I2C(128, 64, I2C(0, sda=Pin(0), scl=Pin(1)), addr=0x3C)
+
+# Program
+try:
+    show_text(display1, 'Hello, Pico!', 1)
+    display1.rect(0, 16, 128, 48, 1)
+    display1.show()
+    display1.ellipse(64, 40, 16, 16, 1, True)
+    display1.show()
+    sleep(2)
+    show_big_number(display1, round(pico_temp_sensor.temp, 1))
+    # Keep running so events and components keep working until Stop.
+    while True:
+        sleep(1)
+finally:
+    # Switch components off when the program ends or is stopped.
+    clear_display(display1)
+```
+
+The generated code for every display block was run on a Pico against a stand-in display (a real
+`framebuf.FrameBuffer` given the real `I2C` object), and the library's missing-display error was
+checked with nothing attached; see `DISPLAY_CASES` in `tests/fixtures/block-cases.ts`. Checking
+the picture on a real display is still to do (`compatibility-matrix.md`).
+
+## Validation before Run (BLK 03, BLK 05, BLK 07, AT 11)
+
+Errors stop Run; warnings are shown on the block and in the Problems list but allow Run.
+
+| Check | Severity |
+| --- | --- |
+| Pin not on the selected board's header | error |
+| Dial on a non-ADC pin | error |
+| Two components on one pin, or one component using a pin twice | error |
+| Two PWM components on pins that share a PWM channel (for example GP0 and GP16 are both channel 0A) | error |
+| A component set up twice | error |
+| A block uses a component that has no setup block | error |
+| Volume block on an active buzzer | error |
+| Display SDA or SCL on a pin that cannot do that job (only possible in a changed project file: the dropdowns list suitable pins only) | error |
+| Display SDA and SCL on different I2C buses | error |
+| Two displays on one I2C bus with different pins (a bus drives one pair of pins at a time) | error |
+| Blocks not joined to the start block, a function or an event (disabled) | warning |
+| Empty input that would silently become 0, False or None | warning |
+| More than one handler for the same event | warning |
+| Percentages outside 0–100, negative times, counts below 1, frequencies below 131 Hz, distance limit outside 2–400 cm | warning |
+| Display text with characters the font does not have (shown as checkerboards), typed text longer than 16 characters, a line the display does not have, a typed point off the display, a rectangle narrower or lower than 1 pixel, a negative radius | warning |
+
+## Stopping and cleanup (RUN 05)
+
+When a program ends or Stop interrupts it, the generated `finally` block:
+
+1. switches outputs off (`off()`; servos stop pulsing; displays are cleared by a `clear_display()`
+   helper that ignores I2C errors, so a display that has stopped answering cannot keep the other
+   components on),
+2. waits 50 ms if any PWM output is used — the RP2040 only applies a new PWM duty at the end of the
+   current period, and releasing the pin first can leave it stuck high (found in hardware testing),
+3. releases every component (`close()`), and switches the onboard LED off.
+
+Programs that use outputs or events keep running after the start stack (a `while True: sleep(1)`
+loop is added) so lights stay as set and events can fire, until Stop. If Stop arrives while the
+program is still importing picozero (about a second after Run), the cleanup has not started yet;
+the console says so instead of claiming components were switched off.
+
+The IDE cannot guarantee that hardware stops if the tab is closed or the USB cable is pulled; the
+Stop-failed dialog and Help say so.
+
+## MicroPython compatibility of standard blocks (BLK 09)
+
+Generated code for every standard block was run on a Pico (MicroPython 1.29.0); see
+`tests/fixtures/block-cases.ts`. These needed MicroPython-specific generators:
+
+| Block | Blockly's Python | Problem on MicroPython | Generated instead |
+| --- | --- | --- | --- |
+| change case → Title Case | `s.title()` | `str.title` does not exist | small `title_case()` helper |
+| reverse text | `s[::-1]` | strings cannot be sliced with a step | `''.join(reversed(s))` |
+| change *x* by, average, median, is prime | `from numbers import Number` | no `numbers` module | `Number = (int, float)` (works with `isinstance`) |

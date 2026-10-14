@@ -1,0 +1,73 @@
+# Deployment and prerequisites (DEP 01–DEP 04)
+
+## Hosted release (DEP 01)
+
+`npm run build` produces a static site in `dist/` (about 4.2 MB including the bundled libraries and
+MicroPython firmware for Pico and Pico W). Any static HTTPS host works; there is no server code, no
+database, no accounts and no analytics.
+
+Requirements for the host:
+
+| Requirement | Why |
+| --- | --- |
+| HTTPS (or `localhost`) | Web Serial and service workers need a secure context. |
+| Serve `sw.js` with `Cache-Control: no-cache` | So browsers notice new versions; the IDE still only switches when the user chooses to update. |
+| Serve `offline-manifest.json` with `Cache-Control: no-cache` | The service worker compares versions with it. |
+| Hashed files in `assets/` may be cached for a long time | Their names change with their contents. |
+| Correct `Content-Type` for `.js`, `.css`, `.json`, `.svg`, `.uf2` (`application/octet-stream`) | Standard static hosting does this. |
+| Do not send `Permissions-Policy: serial=()` | That would block Web Serial. |
+
+The IDE can be served from a sub-path (all URLs are relative).
+
+### Offline preparation
+
+Users choose **Offline use → Prepare for offline use** once while online. The service worker
+downloads every file listed in `offline-manifest.json`, checks each SHA-256, and only then makes that
+copy active (OFF 01). Updates download into a separate copy and switch only after verification, and
+only when the user chooses **Update now** while no program is running and no transfer is in
+progress (OFF 04).
+
+### Package downloads
+
+Bundled libraries (picozero, micropython-ssd1306) need no network. Other catalogue entries are
+fetched by the browser directly from PyPI (`pypi.org`, `files.pythonhosted.org`); both send
+`Access-Control-Allow-Origin: *`, so no mirror or proxy service is needed. Each download is checked
+against the hash in the catalogue. PyPI receives an ordinary file request and no project code.
+
+## Browser and device policy prerequisites (DEP 04)
+
+| Item | What is needed | Notes |
+| --- | --- | --- |
+| Browser | Google Chrome or Microsoft Edge (desktop), Chrome on ChromeOS | Web Serial is not available in Firefox, Safari or mobile browsers. |
+| Serial permission | The user picks the Pico in the browser's chooser | Normal browser permission; no account. |
+| Managed Chrome/Edge | Policy `DefaultSerialGuardSetting` must not be 2 (block); or allow the IDE's origin with `SerialAskForUrls` | The IDE explains when serial access is blocked and cannot override policy. |
+| Pre-approved devices (optional) | `SerialAllowUsbDevicesForUrls` with Raspberry Pi vendor ID `0x2E8A` | Lets managed devices skip the chooser for the Pico. |
+| Storage | Site data must not be cleared on exit for offline use and autosave | Policies such as `ClearSiteDataOnExit`/`ClearBrowsingDataOnExitList` remove projects and the offline copy. |
+| Firmware install | Copying a `.uf2` file to the `RPI-RP2` drive | Some managed computers block removable drives; the firmware guide says so. |
+| OS drivers | None on Windows 10+, macOS, Linux, ChromeOS | MicroPython uses the standard USB CDC class. On Linux the user may need to be in the `dialout` group. |
+| Install rights | None | No installer, extension, runtime or helper. Installing the site as an app is optional. |
+
+## School hosting (DEP 02, later)
+
+The same `dist/` folder can be put on a school web server. Points to settle when that phase starts:
+
+- The school server must use HTTPS with a certificate the learner devices trust, because
+  `http://` origins (other than localhost) cannot use Web Serial or service workers.
+- Online-only catalogue entries need internet access to PyPI; for a closed network either bundle
+  them (add `"bundled": true` to the recipe and rebuild) or distribute library packs.
+- Firmware for Pico 2 and Pico 2 W is currently linked to micropython.org; bundle it if needed.
+
+## Independent local distribution (DEP 03, later)
+
+A copied folder opened as `file://` is not a secure context: Web Serial and service workers are not
+available there, so the hosted build cannot simply be double-clicked. The launch method needs a
+prototype. Options to evaluate against "no installation, no administrator rights":
+
+1. A tiny portable static server binary (for example one per OS) started by the user, serving on
+   `http://localhost`, which is a secure context. Needs to run without installation and may be
+   blocked by application allow-listing on school computers.
+2. Chrome's `--app` with a localhost server as above (same constraint).
+3. A packaged browser app runtime is excluded: it is an installation.
+
+Projects saved by a localhost build are tied to that port and origin; the launch method must keep
+the same port to keep projects.

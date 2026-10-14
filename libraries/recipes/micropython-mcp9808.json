@@ -1,0 +1,29 @@
+{
+  "id": "micropython-mcp9808",
+  "name": "micropython-mcp9808",
+  "version": "0.2.1",
+  "summary": "Driver for the MCP9808 precise temperature sensor (I2C). Available online; download it once to use it offline.",
+  "license": "MIT",
+  "licenseFrom": "micropython_mcp9808-0.2.1.dist-info/LICENSE",
+  "homepage": "https://github.com/jposada202020/MicroPython_MCP9808",
+  "source": {
+    "type": "pypi",
+    "project": "micropython-mcp9808",
+    "filename": "micropython_mcp9808-0.2.1-py3-none-any.whl",
+    "url": "https://files.pythonhosted.org/packages/e8/a8/30aa70227225085ce30ac7c230d730f39b7ce8fa1f8b8709d8e27860dedb/micropython_mcp9808-0.2.1-py3-none-any.whl",
+    "sha256": "e60d3d3e1076ed96f52f8a60d117cbf253969c83031807a9112e4d797efa8f97"
+  },
+  "files": [
+    { "from": "micropython_mcp9808/__init__.py", "to": "/lib/micropython_mcp9808/__init__.py" },
+    { "from": "micropython_mcp9808/i2c_helpers.py", "to": "/lib/micropython_mcp9808/i2c_helpers.py" },
+    { "from": "micropython_mcp9808/mcp9808.py", "to": "/lib/micropython_mcp9808/mcp9808.py" }
+  ],
+  "provides": ["micropython_mcp9808"],
+  "dependencies": [],
+  "boards": ["pico", "pico_w", "pico2", "pico2_w"],
+  "micropython": "1.19.0",
+  "bundled": false,
+  "tested": [],
+  "exampleNeeds": "An MCP9808 temperature sensor on I2C0: SDA to GP0 (pin 1), SCL to GP1 (pin 2), VCC to 3V3(OUT) and GND to GND.",
+  "example": "from machine import Pin, I2C\nfrom micropython_mcp9808 import mcp9808\n\ni2c = I2C(0, sda=Pin(0), scl=Pin(1))\nmcp = mcp9808.MCP9808(i2c)\nprint('Temperature:', mcp.temperature, 'C')\n"
+}
