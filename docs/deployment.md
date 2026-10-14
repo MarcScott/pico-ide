@@ -33,6 +33,22 @@ fetched by the browser directly from PyPI (`pypi.org`, `files.pythonhosted.org`)
 `Access-Control-Allow-Origin: *`, so no mirror or proxy service is needed. Each download is checked
 against the hash in the catalogue. PyPI receives an ordinary file request and no project code.
 
+### Moving to a new address
+
+Projects are saved in the browser, separately for each web address (scheme, host and port). A new
+address starts with no projects: the final address after a trial one, a school-hosted copy
+(DEP 02), a local copy (DEP 03), or the same address on another computer. Moving takes two steps:
+
+1. At the old address, choose **Export all projects** in the project menu. This downloads one
+   file, `pico-projects-<date>.zip`, with every project in it.
+2. At the new address, choose **Import from a file…** in the project menu and choose that file.
+
+Nothing at the new address is replaced: imported projects are added next to any already there,
+even with the same names. Settings, the offline copy and downloaded libraries do not move. Choose
+**Prepare for offline use** again at the new address, and use a library pack (**Export library
+pack** in the Libraries panel) for libraries that were downloaded rather than bundled. Ask learners
+to do step 1 before a trial address is closed, while the IDE still opens there.
+
 ## Trial on GitHub Pages
 
 A trial copy is published at **https://raspberrypilearning.github.io/pico-ide/**.
@@ -45,8 +61,9 @@ suites need a Pico and Chrome, so run them locally before merging ([testing.md](
 - GitHub serves it with its own caching headers, which the IDE copes with (see above), and receives
   visitors' IP addresses as part of serving it.
 - Browser storage is separate for each web address. Projects made on the trial address stay there,
-  so before the IDE moves to its final address, testers need to export their projects and import
-  them at the new one. Choose the final address before launch.
+  so before the IDE moves to its final address, testers need to choose **Export all projects** there
+  and import that file at the new one (see [Moving to a new address](#moving-to-a-new-address)).
+  Choose the final address before launch.
 
 ## Browser and device policy prerequisites (DEP 04)
 
@@ -84,4 +101,5 @@ prototype. Options to evaluate against "no installation, no administrator rights
 3. A packaged browser app runtime is excluded: it is an installation.
 
 Projects saved by a localhost build are tied to that port and origin; the launch method must keep
-the same port to keep projects.
+the same port to keep projects. Projects can be moved in and out with **Export all projects** (see
+[Moving to a new address](#moving-to-a-new-address)).

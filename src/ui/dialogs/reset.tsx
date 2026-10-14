@@ -11,10 +11,8 @@ import { useState } from 'preact/hooks';
 import { Button, Dialog, Notice } from '../kit';
 import { localStore, projectList, showDialog } from '../../app/state';
 import { t } from '../../i18n';
-import { exportFileName, exportProject } from '../../project/archive';
-import { downloadBytes } from '../kit';
 import { forgetOffline } from '../../offline/client';
-import { saveNow } from '../../app/projects';
+import { exportAllProjects } from '../../app/projects';
 
 export function openResetData(): Promise<void> {
   return showDialog<void>((close) => <ResetDialog close={close} />);
@@ -52,8 +50,7 @@ function ResetDialog({ close }: { close: () => void }) {
         icon="download"
         label={t('reset.exportAll')}
         onClick={async () => {
-          await saveNow();
-          for (const p of projectList.value) downloadBytes(exportFileName(p), exportProject(p), 'application/zip');
+          await exportAllProjects();
           setExported(true);
         }}
       />

@@ -15,14 +15,15 @@ import { STARTERS, type Starter } from '../../project/starters';
 import {
   deleteProject,
   duplicateProject,
-  importFromFile,
+  importFiles,
   newProject,
   openProject,
   renameProject,
   saveNow,
+  type ImportedItem,
 } from '../../app/projects';
 import { confirm, prompt, alertDialog } from './basic';
-import { exportFileName, exportProject } from '../../project/archive';
+import { exportFileName, exportProject, ImportError } from '../../project/archive';
 import type { Project } from '../../project/model';
 
 export function openNewProjectDialog(): Promise<void> {
@@ -212,25 +213,76 @@ function ProjectRow({ p, current, close }: { p: Project; current: boolean; close
   );
 }
 
+/**
+ * Import one or more files. Each can be a project, a Python file or a file
+ * with all projects in it (PROJ 01, PROJ 03).
+ */
 export async function openImportDialog(): Promise<void> {
-  const [file] = await chooseFiles('.zip,.py', false);
-  if (!file) return;
-  const result = await importFromFile(file);
-  if (!result.ok) {
-    await alertDialog({ title: t('import.failedTitle'), message: result.message, kind: 'error' });
-  } else if (result.warnings.length) {
-    await alertDialog({
-      title: t('import.warningsTitle'),
-      kind: 'warning',
-      message: (
-        <ul class="plain-list">
-          {result.warnings.map((w) => (
-            <li key={w}>{w}</li>
-          ))}
-        </ul>
-      ),
-    });
+  const files = await chooseFiles('.zip,.py', true);
+  if (!files.length) return;
+  const report = await importFiles(files);
+  if (files.length > 1 || report.bundle) {
+    await showImportSummary(report.items);
+    return;
   }
+  // One project file: the same messages as before.
+  const [item] = report.items;
+  if (item.error) {
+    const message =
+      item.error instanceof ImportError ? t(`import.error.${item.error.code}`, { ...item.error.params, file: item.name }) : skippedText(item);
+    await alertDialog({ title: t('import.failedTitle'), message, kind: 'error' });
+  } else if (item.notes.length) {
+    await alertDialog({ title: t('import.warningsTitle'), kind: 'warning', message: <NoteList notes={item.notes} /> });
+  }
+}
+
+function NoteList({ notes }: { notes: string[] }) {
+  return (
+    <ul class="plain-list">
+      {notes.map((w) => (
+        <li key={w}>{w}</li>
+      ))}
+    </ul>
+  );
+}
+
+/** Why a project or file was not imported, as one sentence that names it. */
+function skippedText(item: ImportedItem): string {
+  const e = item.error;
+  if (e instanceof ImportError) return t(`import.skipped.${e.code}`, { ...e.params, file: item.name });
+  return e?.kind === 'quota' ? t('import.skipped.storageFull', { file: item.name }) : t('import.skipped.storageFailed', { file: item.name });
+}
+
+/** One message for several projects: how many were imported, and what was skipped and why. */
+function showImportSummary(items: ImportedItem[]): Promise<void> {
+  const imported = items.filter((i) => i.project);
+  const skipped = items.filter((i) => i.error);
+  const noted = imported.filter((i) => i.notes.length);
+  const kind = !imported.length ? 'error' : skipped.length || noted.length ? 'warning' : 'success';
+  return alertDialog({
+    title: kind === 'error' ? t('import.failedTitle') : kind === 'warning' ? t('import.warningsTitle') : t('import.summaryTitle'),
+    kind,
+    message: (
+      <>
+        {imported.length ? t('import.doneMany', { count: imported.length }) : t('import.noneImported')}
+        {imported.length > 1 && <> {t('import.seeAll', { count: imported.length })}</>}
+        {skipped.length > 0 && (
+          <ul class="plain-list">
+            {skipped.map((item, n) => (
+              <li key={n}>{skippedText(item)}</li>
+            ))}
+          </ul>
+        )}
+        {noted.map((item, n) => (
+          <div key={n}>
+            <p>{t('import.notesFor', { name: item.project!.name })}</p>
+            <NoteList notes={item.notes} />
+          </div>
+        ))}
+        {skipped.length > 0 && <p>{t('import.filesUnchanged')}</p>}
+      </>
+    ),
+  });
 }
 
 export async function openRenameProject(): Promise<void> {

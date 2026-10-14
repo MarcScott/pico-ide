@@ -11,8 +11,12 @@
 // for Blocks projects) and the Python files. Import treats the archive as
 // data: it is size-limited, paths are checked, nothing is executed, and the
 // Pico is never touched.
+//
+// All projects can also be exported to one file, to move them to another web
+// address or computer. That file holds each project's own export, unchanged,
+// and a manifest with its own format version (see exportProjects).
 
-import { unzipSync, zipSync, strToU8, strFromU8, type Unzipped } from 'fflate';
+import { unzipSync, zipSync, strToU8, strFromU8, type Unzipped, type Zippable } from 'fflate';
 import {
   BLOCKSET_VERSION,
   GENERATOR_VERSION,
@@ -36,14 +40,18 @@ export const LIMITS = {
   ratio: 200,
 };
 
-export type ImportErrorCode =
-  | 'too-large'
-  | 'not-a-project'
-  | 'bad-archive'
-  | 'unsafe-path'
-  | 'newer-format'
-  | 'newer-blocks'
-  | 'bad-metadata';
+/** Each code has a message for one file (import.error.*) and for several (import.skipped.*). */
+export const IMPORT_ERROR_CODES = [
+  'too-large',
+  'not-a-project',
+  'bad-archive',
+  'unsafe-path',
+  'newer-format',
+  'newer-blocks',
+  'bad-metadata',
+] as const;
+
+export type ImportErrorCode = (typeof IMPORT_ERROR_CODES)[number];
 
 export class ImportError extends Error {
   constructor(
@@ -60,6 +68,14 @@ export interface ImportResult {
   project: Project;
   /** Translation keys with parameters for things the user should know. */
   warnings: { key: string; params?: Record<string, string | number> }[];
+}
+
+export interface ImportOptions {
+  /**
+   * Keep the time each project was last changed, so projects moved together
+   * look as they did before. Otherwise an imported project counts as changed now.
+   */
+  keepTimes?: boolean;
 }
 
 interface ProjectJson {
@@ -129,17 +145,26 @@ function readme(project: Project): string {
 }
 
 export function exportFileName(project: Project): string {
-  const safe = project.name.replace(/[^\p{L}\p{N} _-]+/gu, '').trim() || 'project';
-  return `${safe}.pico.zip`;
+  return `${fileStem(project.name)}.pico.zip`;
+}
+
+/** A project name made safe to use in a file name. */
+function fileStem(name: string): string {
+  return name.replace(/[^\p{L}\p{N} _-]+/gu, '').trim() || 'project';
+}
+
+/** The first `count` characters, never splitting one that takes two UTF-16 units, such as 𝔸. */
+function firstChars(text: string, count: number): string {
+  return [...text].slice(0, count).join('');
 }
 
 /** Import a project archive or a single Python file. */
-export function importProject(fileName: string, data: Uint8Array): ImportResult {
+export function importProject(fileName: string, data: Uint8Array, opts: ImportOptions = {}): ImportResult {
   if (data.length > LIMITS.archiveBytes) {
     throw new ImportError('too-large', 'File is too large', { limit: LIMITS.archiveBytes });
   }
   if (/\.py$/i.test(fileName)) return importPythonFile(fileName, data);
-  if (!(data[0] === 0x50 && data[1] === 0x4b)) {
+  if (!isZip(data)) {
     throw new ImportError('not-a-project', 'Not a zip file');
   }
   const files = safeUnzip(data);
@@ -150,8 +175,10 @@ export function importProject(fileName: string, data: Uint8Array): ImportResult 
   } catch {
     throw new ImportError('bad-metadata', 'project.json is not valid JSON');
   }
-  return buildProject(meta, files, prefix);
+  return buildProject(meta, files, prefix, opts);
 }
+
+const isZip = (data: Uint8Array) => data[0] === 0x50 && data[1] === 0x4b;
 
 function importPythonFile(fileName: string, data: Uint8Array): ImportResult {
   const text = decodeText(data, fileName);
@@ -178,7 +205,12 @@ function importPythonFile(fileName: string, data: Uint8Array): ImportResult {
   };
 }
 
-function safeUnzip(data: Uint8Array): Unzipped {
+/**
+ * Unzip within limits. Normally one file that is too big refuses the whole
+ * archive. With `tooBig`, such files are left out and their names collected
+ * instead, so an all-projects file can skip just that project.
+ */
+function safeUnzip(data: Uint8Array, limits: Omit<typeof LIMITS, 'archiveBytes'> = LIMITS, tooBig?: Set<string>): Unzipped {
   let count = 0;
   let declared = 0;
   let problem: ImportError | null = null;
@@ -187,8 +219,8 @@ function safeUnzip(data: Uint8Array): Unzipped {
     files = unzipSync(data, {
       filter: (f) => {
         count++;
-        if (count > LIMITS.entries) {
-          problem ??= new ImportError('too-large', 'Too many files', { limit: LIMITS.entries });
+        if (count > limits.entries) {
+          problem ??= new ImportError('too-large', 'Too many files', { limit: limits.entries });
           return false;
         }
         if (f.name.endsWith('/')) return false;
@@ -197,13 +229,17 @@ function safeUnzip(data: Uint8Array): Unzipped {
           problem ??= new ImportError('unsafe-path', 'Unsafe file name in archive', { name: f.name });
           return false;
         }
-        declared += f.originalSize;
-        if (f.originalSize > LIMITS.fileBytes || declared > LIMITS.totalBytes) {
-          problem ??= new ImportError('too-large', 'Archive expands too much', { limit: LIMITS.totalBytes });
+        if (tooBig && f.originalSize > limits.fileBytes) {
+          tooBig.add(f.name);
           return false;
         }
-        if (f.size > 0 && f.originalSize / f.size > LIMITS.ratio && f.originalSize > 64 * 1024) {
-          problem ??= new ImportError('too-large', 'Archive expands too much', { limit: LIMITS.totalBytes });
+        declared += f.originalSize;
+        if (f.originalSize > limits.fileBytes || declared > limits.totalBytes) {
+          problem ??= new ImportError('too-large', 'Archive expands too much', { limit: limits.totalBytes });
+          return false;
+        }
+        if (f.size > 0 && f.originalSize / f.size > limits.ratio && f.originalSize > 64 * 1024) {
+          problem ??= new ImportError('too-large', 'Archive expands too much', { limit: limits.totalBytes });
           return false;
         }
         return true;
@@ -215,8 +251,8 @@ function safeUnzip(data: Uint8Array): Unzipped {
   if (problem) throw problem;
   let total = 0;
   for (const bytes of Object.values(files)) total += bytes.length;
-  if (total > LIMITS.totalBytes) {
-    throw new ImportError('too-large', 'Archive expands too much', { limit: LIMITS.totalBytes });
+  if (total > limits.totalBytes) {
+    throw new ImportError('too-large', 'Archive expands too much', { limit: limits.totalBytes });
   }
   return files;
 }
@@ -248,7 +284,7 @@ function decodeText(bytes: Uint8Array, name: string): string {
   }
 }
 
-function buildProject(meta: ProjectJson, files: Unzipped, prefix: string): ImportResult {
+function buildProject(meta: ProjectJson, files: Unzipped, prefix: string, opts: ImportOptions): ImportResult {
   const warnings: ImportResult['warnings'] = [];
   if (typeof meta.format !== 'number') throw new ImportError('bad-metadata', 'Missing format version');
   if (meta.format > PROJECT_FORMAT_VERSION) {
@@ -303,7 +339,7 @@ function buildProject(meta: ProjectJson, files: Unzipped, prefix: string): Impor
     ? meta.dependencies.filter((d) => typeof d?.name === 'string' && typeof d?.version === 'string')
     : [];
   const now = new Date().toISOString();
-  const name = typeof meta.name === 'string' && meta.name.trim() ? meta.name.trim().slice(0, 80) : 'Imported project';
+  const name = typeof meta.name === 'string' && meta.name.trim() ? firstChars(meta.name.trim(), 80) : 'Imported project';
   return {
     project: {
       format: PROJECT_FORMAT_VERSION,
@@ -319,11 +355,17 @@ function buildProject(meta: ProjectJson, files: Unzipped, prefix: string): Impor
       dependencies: deps,
       components: Array.isArray(meta.components) ? meta.components : [],
       createdAt: meta.createdAt ?? now,
-      updatedAt: now,
+      updatedAt: opts.keepTimes ? pastTime(meta.updatedAt, now) : now,
       origin: meta.origin,
     },
     warnings,
   };
+}
+
+/** A time from an imported file, if it is a real time that has already happened; otherwise `now`. */
+function pastTime(value: unknown, now: string): string {
+  const ms = typeof value === 'string' ? Date.parse(value) : NaN;
+  return ms >= Date.UTC(1980, 0, 1) && ms <= Date.parse(now) ? new Date(ms).toISOString() : now;
 }
 
 /** Upgrade older project metadata in place. Format 1 is the first. */
@@ -333,4 +375,192 @@ function migrate(meta: ProjectJson): void {
       break;
   }
   meta.format = PROJECT_FORMAT_VERSION;
+}
+
+// ---------------------------------------------------------------- all projects in one file
+
+/**
+ * Version of the all-projects file: its manifest and layout. Each project
+ * inside keeps its own PROJECT_FORMAT_VERSION (QUAL 05).
+ */
+export const BUNDLE_FORMAT_VERSION = 1;
+export const BUNDLE_MANIFEST = 'pico-projects.json';
+
+/** Limits for an all-projects file. Each project inside must also pass LIMITS. */
+export const BUNDLE_LIMITS = {
+  archiveBytes: 50 * 1024 * 1024,
+  // The projects inside are zip files already, so unpacking them hardly adds to the file size.
+  totalBytes: 100 * 1024 * 1024,
+  fileBytes: LIMITS.archiveBytes,
+  projects: 1000,
+  // Room for the folder and __MACOSX entries added when the file is unzipped and zipped again.
+  entries: 2010,
+  ratio: LIMITS.ratio,
+};
+
+interface BundleJson {
+  format: number;
+  app?: { name: string; version: string };
+  exportedAt?: string;
+  projects: { file: string; name?: string; mode?: string; updatedAt?: string }[];
+}
+
+/**
+ * Build one file that holds every project, to move them to another web
+ * address or computer (PROJ 01):
+ *
+ *   pico-projects.json          format version and the list of projects
+ *   projects/<name>.pico.zip    each project's export, exactly as Export makes it
+ *   README.txt                  how to import the file
+ */
+export function exportProjects(items: { project: Project; generated?: ProjectFile[] }[], readme: string): Uint8Array {
+  const manifest: BundleJson = {
+    format: BUNDLE_FORMAT_VERSION,
+    app: { name: APP_NAME, version: APP_VERSION },
+    exportedAt: new Date().toISOString(),
+    projects: [],
+  };
+  const projects: Zippable = {};
+  const used = new Set<string>();
+  for (const { project, generated } of items) {
+    const file = uniquePath(`projects/${firstChars(fileStem(project.name), 80).trim()}`, '.pico.zip', used);
+    // Compressing an export again saves little, but it hides the export's own end-of-zip record.
+    // Otherwise a file cut short (an unfinished download) could be read as one of the projects in it.
+    projects[file] = exportProject(project, generated);
+    manifest.projects.push({ file, name: project.name, mode: project.mode, updatedAt: project.updatedAt });
+  }
+  return zipSync(
+    { [BUNDLE_MANIFEST]: strToU8(JSON.stringify(manifest, null, 2) + '\n'), 'README.txt': strToU8(readme), ...projects },
+    { level: 6 },
+  );
+}
+
+/** Projects with the same name get different file names, ignoring case as Windows and macOS do. */
+function uniquePath(stem: string, ext: string, used: Set<string>): string {
+  let path = stem + ext;
+  for (let n = 2; used.has(path.toLowerCase()); n++) path = `${stem} (${n})${ext}`;
+  used.add(path.toLowerCase());
+  return path;
+}
+
+/** Name for the all-projects file, with today's date. */
+export function allProjectsFileName(date = new Date()): string {
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `pico-projects-${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}.zip`;
+}
+
+export interface FileImportItem {
+  /** The chosen file's name, or the project's name inside an all-projects file. */
+  name: string;
+  result?: ImportResult;
+  error?: ImportError;
+}
+
+export interface FileImport {
+  /** True when the file held all projects and its list of projects could be read. */
+  bundle: boolean;
+  items: FileImportItem[];
+}
+
+/**
+ * Import one chosen file: a project, a Python file or an all-projects file.
+ * Problems are returned, not thrown, so one bad project never stops the
+ * others. Each project inside an all-projects file goes through the same
+ * checks as a single project file and keeps the time it was last changed.
+ */
+export function importFile(fileName: string, data: Uint8Array, opts: ImportOptions = {}): FileImport {
+  try {
+    if (data.length > BUNDLE_LIMITS.archiveBytes) {
+      throw new ImportError('too-large', 'File is too large', { limit: BUNDLE_LIMITS.archiveBytes });
+    }
+    const prefix = /\.py$/i.test(fileName) ? null : bundlePrefix(data);
+    if (prefix === null) return { bundle: false, items: [{ name: fileName, result: importProject(fileName, data, opts) }] };
+    return { bundle: true, items: importBundle(data, prefix) };
+  } catch (err) {
+    return { bundle: false, items: [{ name: fileName, error: asImportError(err) }] };
+  }
+}
+
+/** Where the manifest is, if this is an all-projects file: at the top or inside one folder. */
+function bundlePrefix(data: Uint8Array): string | null {
+  if (!isZip(data)) return null;
+  const names: string[] = [];
+  try {
+    // Only lists the names: nothing is unpacked.
+    unzipSync(data, {
+      filter: (f) => {
+        if (names.push(f.name) > BUNDLE_LIMITS.entries) throw new Error('Too many files');
+        return false;
+      },
+    });
+  } catch {
+    return null; // importProject reports the problem
+  }
+  if (names.includes(BUNDLE_MANIFEST)) return '';
+  const nested = names.filter((n) => n.endsWith('/' + BUNDLE_MANIFEST) && n.indexOf('/') === n.length - BUNDLE_MANIFEST.length - 1);
+  return nested.length === 1 ? nested[0].slice(0, -BUNDLE_MANIFEST.length) : null;
+}
+
+function importBundle(data: Uint8Array, prefix: string): FileImportItem[] {
+  const tooBig = new Set<string>();
+  const files = safeUnzip(data, BUNDLE_LIMITS, tooBig);
+  const raw = files[prefix + BUNDLE_MANIFEST];
+  if (!raw) {
+    throw tooBig.has(prefix + BUNDLE_MANIFEST)
+      ? new ImportError('too-large', 'The list of projects is too large', { limit: BUNDLE_LIMITS.fileBytes })
+      : new ImportError('bad-metadata', 'The list of projects is missing');
+  }
+  let manifest: BundleJson;
+  try {
+    manifest = JSON.parse(decodeText(raw, BUNDLE_MANIFEST)) as BundleJson;
+  } catch {
+    throw new ImportError('bad-metadata', `${BUNDLE_MANIFEST} is not valid JSON`);
+  }
+  if (typeof manifest?.format !== 'number') throw new ImportError('bad-metadata', 'Missing format version');
+  if (manifest.format > BUNDLE_FORMAT_VERSION) {
+    throw new ImportError('newer-format', 'Projects file made by a newer IDE', {
+      found: manifest.format,
+      supported: BUNDLE_FORMAT_VERSION,
+    });
+  }
+  migrateBundle(manifest);
+  if (!Array.isArray(manifest.projects)) throw new ImportError('bad-metadata', 'Missing list of projects');
+  if (manifest.projects.length > BUNDLE_LIMITS.projects) {
+    throw new ImportError('too-large', 'Too many projects', { limit: BUNDLE_LIMITS.projects });
+  }
+  // Compare names in one Unicode form: zipping again on some computers changes how accented letters are stored.
+  const nfc = (name: string) => name.normalize('NFC');
+  const byName = new Map(Object.entries(files).map(([name, bytes]) => [nfc(name), bytes]));
+  const big = new Set([...tooBig].map(nfc));
+  const items: FileImportItem[] = [];
+  const seen = new Set<string>();
+  for (const entry of manifest.projects) {
+    const file = typeof entry?.file === 'string' ? entry.file : '';
+    if (seen.has(file)) continue;
+    seen.add(file);
+    const name = typeof entry?.name === 'string' && entry.name.trim() ? firstChars(entry.name.trim(), 80) : file.replace(/^.*\//, '') || '?';
+    try {
+      if (!isSafeArchivePath(file)) throw new ImportError('unsafe-path', 'Unsafe file name in the list of projects', { name: file });
+      if (big.has(nfc(prefix + file))) throw new ImportError('too-large', 'File is too large', { limit: LIMITS.archiveBytes });
+      const bytes = byName.get(nfc(prefix + file));
+      if (!bytes) throw new ImportError('bad-archive', 'Project file is missing', { name: file });
+      items.push({ name, result: importProject(file, bytes, { keepTimes: true }) });
+    } catch (err) {
+      items.push({ name, error: asImportError(err) });
+    }
+  }
+  return items;
+}
+
+/** Upgrade an older all-projects manifest in place. Format 1 is the first. */
+function migrateBundle(manifest: BundleJson): void {
+  switch (manifest.format) {
+    case 1:
+      break;
+  }
+  manifest.format = BUNDLE_FORMAT_VERSION;
+}
+
+function asImportError(err: unknown): ImportError {
+  return err instanceof ImportError ? err : new ImportError('bad-archive', String((err as Error)?.message ?? err));
 }
