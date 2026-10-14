@@ -67,7 +67,7 @@ driving the real IDE against the Pico). See `testing.md`.
 | PY 03 | Partial (Should) | Completions for MicroPython 1.29 modules and picozero only; no per-function reference text yet. |
 | FILE 01 | Done | Separate Pico panel: list, view, new file, new folder, upload, download, rename, delete (E files.spec). |
 | FILE 02 | Done | Consequences spelled out before overwrite/delete (special warnings for `main.py`, `boot.py`, `lib`); unrelated files never touched; every write verified by SHA-256; interrupted transfers listed with completed and pending files and repaired (E AT 09). |
-| PROJ 01 | Done | Create, rename, duplicate, export, import; export contains Python files, blocks state, component settings, board, dependency versions, format/block/generator versions (U archive). |
+| PROJ 01 | Done | Create, rename, duplicate, export, import; export contains Python files, blocks state, component settings, board, dependency versions, format/block/generator versions (U archive). *Export all projects* writes every project's export to one file with its own versioned manifest, to move projects to another web address or computer. Import takes that file, or several project files at once, and reports in one message how many were imported and which were skipped and why (U archive, E projects.spec). |
 | PROJ 02 | Done | Autosave within ~0.5 s; restored after reload; save status and storage failures shown; explains that browser data can be cleared and offers export (E AT 06, performance). |
 | PROJ 03 | Done | Import never runs code, installs or touches the Pico; validates the zip; newer formats and unknown blocks are refused with a message and the file is unchanged (U archive, U blocks). |
 | PROJ 04 | Done | Offline: both editors, save and export, Web Serial, Run/Stop, console, Pico files, startup install, bundled libraries (E offline). |
@@ -136,9 +136,9 @@ driving the real IDE against the Pico). See `testing.md`.
 | L10N 03 | Done | Logical CSS; shared direction settings; independent UI and Blocks direction; code always LTR (E AT 18). |
 | QUAL 01 | Done | 501 blocks: regeneration ~1 ms, edits ~3 ms, preview ~220 ms, autosave < 2 s on this Mac (E performance). |
 | QUAL 02 | Partial | Matrix published; tested on Pico + MicroPython 1.29.0 + picozero 0.6.1 + Chrome 155/macOS. Physical tests of wired components outstanding. |
-| QUAL 03 | Done | Everything local; no analytics; package requests documented in About; *Delete my data* after offering export (E QUAL 03). |
-| QUAL 04 | Done | Imports are data; zip path traversal and expansion limits (U archive); console never renders markup (E input test). |
-| QUAL 05 | Done | Project format, block set and generator versioned; migration hook; non-destructive refusal of newer versions. |
+| QUAL 03 | Done | Everything local; no analytics; package requests documented in About; *Delete my data* after offering to export all projects to one file (E QUAL 03, E projects.spec). |
+| QUAL 04 | Done | Imports are data; zip path traversal and expansion limits, also for all-projects files and each project inside them (U archive); console never renders markup (E input test). |
+| QUAL 05 | Done | Project format, block set and generator versioned; the all-projects file has its own format version; migration hooks; non-destructive refusal of newer versions (U archive). |
 | QUAL 06 | Done | About lists licences of all bundled components, libraries and firmware, and version details for troubleshooting. |
 
 ## Acceptance scenarios

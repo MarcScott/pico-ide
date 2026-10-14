@@ -80,6 +80,30 @@ board, dependencies, component settings), `blocks.json` and the Python files, in
 `main.py` for blocks projects so the export runs without the IDE (MODE 04). Import checks sizes,
 paths and versions, and never runs code or touches the Pico.
 
+IndexedDB belongs to one web address (scheme, host and port), so a new address or computer starts
+with no projects. **Export all projects**, in the project menu and in the *Delete my data* dialog,
+writes every project to one file, `pico-projects-YYYY-MM-DD.zip`:
+
+| Entry | Contents |
+| --- | --- |
+| `pico-projects.json` | `format` (the all-projects format, now 1, versioned apart from each project's own format), `app`, `exportedAt`, and `file`, `name`, `mode` and `updatedAt` for each project |
+| `projects/<name>.pico.zip` | Each project's export, byte for byte what **Export** makes. Names that clash, ignoring case, become `<name> (2).pico.zip` and so on. |
+| `README.txt` | How to import the file, from the translation files |
+
+The exports are compressed again inside the file. That saves little, but it hides their own
+end-of-zip records, so a file that was cut short reads as damaged instead of as one of its projects.
+
+**Import from a file…** takes several files at once. Each can be a project, a Python file or an
+all-projects file, which is recognised by `pico-projects.json` at the top, or inside one folder if
+it was unzipped and zipped again. An all-projects file is checked as a whole first (`BUNDLE_LIMITS`:
+50 MB, 100 MB unpacked, 1000 projects, safe paths, the same expansion check as a project), and a
+newer `format` refuses the whole file without changing it. Then each listed project goes through
+the same checks as a single file. One that fails is skipped with its reason, and the rest are
+imported. As with a single import, every project gets a new id and keeps its name, so nothing is
+replaced. Projects imported together keep their *Changed* times, and the one changed most recently
+opens. One message says how many were imported and why any were skipped. A single project file on
+its own is imported and reported exactly as before.
+
 ## Offline
 
 `vite build` writes `offline-manifest.json` listing every file with its SHA-256. `public/sw.js`

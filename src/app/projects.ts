@@ -19,7 +19,16 @@ import {
   settings,
 } from './state';
 import { createProject, newId, type Project, type ProjectFile } from '../project/model';
-import { exportFileName, exportProject, importProject, ImportError } from '../project/archive';
+import {
+  BUNDLE_LIMITS,
+  allProjectsFileName,
+  exportFileName,
+  exportProject,
+  exportProjects,
+  importFile,
+  ImportError,
+  type FileImport,
+} from '../project/archive';
 import { StorageError } from '../project/storage';
 import { STARTERS, type Starter } from '../project/starters';
 import { t } from '../i18n';
@@ -169,23 +178,111 @@ export async function exportCurrentProject(): Promise<void> {
   consoleModel.notice(t('export.done', { name: exportFileName(p) }), 'success');
 }
 
-export async function importFromFile(file: File): Promise<{ ok: true; warnings: string[] } | { ok: false; message: string }> {
+/**
+ * Export every project in this browser to one file, to move them to another
+ * web address or computer, or to keep them before clearing data (PROJ 01, QUAL 03).
+ */
+export async function exportAllProjects(): Promise<void> {
+  await saveNow();
+  const current = project.value;
+  // The open project is not in the list when the browser cannot save.
+  const list = [...projectList.value.filter((p) => p.id !== current?.id), ...(current ? [current] : [])].sort((a, b) =>
+    b.updatedAt.localeCompare(a.updatedAt),
+  );
+  if (!list.length) return;
+  const name = allProjectsFileName();
+  const data = exportProjects(
+    list.map((p) => ({ project: p, generated: p.id === current?.id ? generatedFiles(p) : [] })),
+    t('export.allReadme', { count: list.length, app: t('app.shortName') }),
+  );
+  downloadBytes(name, data, 'application/zip');
+  consoleModel.notice(t('export.allDone', { count: list.length, name }), 'success');
+  const at = new Date().toISOString();
+  if (current) updateProject((x) => ({ ...x, exportedAt: at }), { touch: false });
   try {
-    const data = new Uint8Array(await file.arrayBuffer());
-    const result = importProject(file.name, data);
-    await saveNow();
-    await localStore.putProject(result.project);
+    for (const p of list) if (p.id !== current?.id) await localStore.putProject({ ...p, exportedAt: at });
     await loadProjectList();
-    setOpenProject(result.project);
-    const warnings = result.warnings.map((w) => t(w.key, w.params));
-    consoleModel.notice(t('import.done', { name: result.project.name }), 'success');
-    return { ok: true, warnings };
-  } catch (err) {
-    if (err instanceof ImportError) {
-      return { ok: false, message: t(`import.error.${err.code}`, { ...err.params, file: file.name }) };
-    }
-    return { ok: false, message: t('import.error.bad-archive', { file: file.name }) };
+  } catch {
+    // The file is already saved. Only the "Exported to a file" status of those projects is missing.
   }
+}
+
+export interface ImportedItem {
+  /** The chosen file's name, or the project's name inside an all-projects file. */
+  name: string;
+  project?: Project;
+  /** Things the user should know about the imported project, ready to show. */
+  notes: string[];
+  /** Why it was not imported. */
+  error?: ImportError | StorageError;
+}
+
+export interface ImportReport {
+  /** True when one of the chosen files held all projects. */
+  bundle: boolean;
+  items: ImportedItem[];
+}
+
+/**
+ * Import chosen files: single projects, Python files and all-projects files
+ * (PROJ 01, PROJ 03). Each project is checked on its own and added as a new
+ * project, so nothing is replaced, even when names are the same. Nothing runs
+ * and the Pico is not used.
+ */
+export async function importFiles(files: File[]): Promise<ImportReport> {
+  const several = files.length > 1;
+  let bundle = false;
+  const items: ImportedItem[] = [];
+  for (const file of files) {
+    const read = await readChosenFile(file, several);
+    bundle ||= read.bundle;
+    for (const item of read.items) {
+      items.push({
+        name: item.name,
+        project: item.result?.project,
+        notes: item.result?.warnings.map((w) => t(w.key, w.params)) ?? [],
+        error: item.error,
+      });
+    }
+  }
+  await saveNow();
+  let storageError: StorageError | null = null;
+  for (const item of items) {
+    if (!item.project) continue;
+    try {
+      if (storageError) throw storageError; // the browser is full: the rest will not fit either
+      await localStore.putProject(item.project);
+    } catch (err) {
+      storageError = err instanceof StorageError ? err : new StorageError('failed', String(err));
+      item.error = storageError;
+      item.project = undefined;
+    }
+  }
+  await loadProjectList();
+  const imported = items.flatMap((i) => (i.project ? [i.project] : []));
+  if (imported.length) {
+    // One project opens, as before. When several arrive together, open the one changed most recently.
+    const open = imported.length === 1 ? imported[0] : [...imported].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))[0];
+    setOpenProject(open);
+    const single = !several && !bundle;
+    consoleModel.notice(single ? t('import.done', { name: open.name }) : t('import.doneMany', { count: imported.length }), 'success');
+  }
+  return { bundle, items };
+}
+
+async function readChosenFile(file: File, keepTimes: boolean): Promise<FileImport> {
+  const refuse = (error: ImportError): FileImport => ({ bundle: false, items: [{ name: file.name, error }] });
+  // Very large files are refused before they are read into memory.
+  if (file.size > BUNDLE_LIMITS.archiveBytes) {
+    return refuse(new ImportError('too-large', 'File is too large', { limit: BUNDLE_LIMITS.archiveBytes }));
+  }
+  let data: Uint8Array;
+  try {
+    data = new Uint8Array(await file.arrayBuffer());
+  } catch (err) {
+    return refuse(new ImportError('bad-archive', `Could not read the file: ${String((err as Error)?.message ?? err)}`));
+  }
+  return importFile(file.name, data, { keepTimes });
 }
 
 /**

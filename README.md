@@ -34,7 +34,8 @@ npm run preview  # serves dist/ on http://localhost:4173
 for headers and the browser and device policies schools may need.
 
 A public trial copy is built from `main` by GitHub Actions and published at
-https://raspberrypilearning.github.io/pico-ide/. Projects saved there stay at that address.
+https://raspberrypilearning.github.io/pico-ide/. Projects saved there stay at that address; to
+move them, see [Moving to a new address](docs/deployment.md#moving-to-a-new-address).
 
 `npm run assets` downloads the pinned PyPI distributions and MicroPython UF2 files (cached in
 `libraries/cache`), checks every SHA-256, and writes `public/libraries` and `public/firmware`.

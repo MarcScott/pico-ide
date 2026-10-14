@@ -15,6 +15,7 @@ import {
   offlineStatus,
   online,
   project,
+  projectList,
   saveState,
   settings,
   sidebarOpen,
@@ -25,7 +26,7 @@ import { t, formatTime } from '../i18n';
 import { Button, Icon } from './kit';
 import { Menu } from './Menu';
 import { connect, disconnect, fingerprint, installStartup, restartRuntime, run, startupFiles, stop } from '../app/board';
-import { exportCurrentProject, saveNow } from '../app/projects';
+import { exportAllProjects, exportCurrentProject, saveNow } from '../app/projects';
 import { Sidebar } from './Sidebar';
 import { ConsolePanel } from './ConsolePanel';
 import { PythonWorkspace } from './PythonWorkspace';
@@ -155,6 +156,7 @@ function Toolbar() {
             { label: t('project.import'), icon: 'upload', onSelect: () => void openImportDialog() },
             { label: t('project.rename'), icon: 'edit', onSelect: () => void openRenameProject(), disabled: !p },
             { label: t('project.export'), icon: 'download', onSelect: () => void exportCurrentProject(), disabled: !p },
+            { label: t('project.exportAll'), icon: 'download', onSelect: () => void exportAllProjects(), disabled: !p && !projectList.value.length },
           ]}
         />
         {p && (
