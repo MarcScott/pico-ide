@@ -33,6 +33,11 @@ export const STALE_MS = 5000;
 export const UPDATE_MS = 100;
 /** She cheers this long after a program finishes, then settles. */
 export const HAPPY_MS = 4000;
+/**
+ * A program still running this long after it started is under way, so she is happy while it
+ * runs. The wait stops a program that fails at once from flashing happy before "oops".
+ */
+export const UNDERWAY_MS = 1000;
 /** She says "oops" this long after an error, then settles; the hint stays. */
 export const OOPS_MS = 8000;
 
@@ -45,6 +50,8 @@ export class EllieModel {
   /** The program seems to be waiting at an input() prompt, so the console asks for an answer. */
   readonly asking = computed(() => this.mood.value === 'listening');
   private running = false;
+  /** The program has been running long enough to count as under way. */
+  private underway = false;
   /** Output since the last newline. */
   private line = '';
   /** The last complete line that had something in it. */
@@ -57,6 +64,7 @@ export class EllieModel {
   private quiet: Timer | null = null;
   private fade: Timer | null = null;
   private settle: Timer | null = null;
+  private warmup: Timer | null = null;
 
   connected(): void {
     if (this.mood.value === 'asleep') this.mood.value = 'ready';
@@ -75,9 +83,14 @@ export class EllieModel {
     this.lastLine = '';
     this.echo = null;
     this.stopTimers();
+    this.underway = false;
     this.mood.value = 'ready';
     this.bubble.value = null;
     this.stale.value = false;
+    this.warmup = setTimeout(() => {
+      this.underway = true;
+      if (this.running && this.mood.value === 'ready') this.mood.value = 'happy';
+    }, UNDERWAY_MS);
   }
 
   /** Program output (stdout) while a program runs. */
@@ -101,7 +114,7 @@ export class EllieModel {
     // input('Name? ') leaves a prompt without a newline; print(".", end="") does not end like a prompt.
     const prompting = /([?:>]\s*|\s)$/.test(this.line) && partial !== '';
     this.quiet = setTimeout(() => {
-      if (this.running) this.mood.value = prompting ? 'listening' : 'ready';
+      if (this.running) this.mood.value = prompting ? 'listening' : this.resting();
     }, prompting ? PROMPT_MS : QUIET_MS);
   }
 
@@ -111,11 +124,13 @@ export class EllieModel {
     this.echo = text.trim();
     this.line = '';
     clearTimeout(this.quiet ?? undefined);
-    this.mood.value = 'ready';
+    this.mood.value = this.resting();
   }
 
   programEnded(ending: 'finished' | 'stopped' | 'error', hint?: string): void {
     this.running = false;
+    this.underway = false;
+    clearTimeout(this.warmup ?? undefined);
     this.flush();
     clearTimeout(this.quiet ?? undefined);
     clearTimeout(this.settle ?? undefined);
@@ -176,9 +191,14 @@ export class EllieModel {
     this.fade = setTimeout(() => (this.stale.value = true), STALE_MS);
   }
 
+  /** How she waits when she isn't talking or listening: happy while a program is under way. */
+  private resting(): EllieMood {
+    return this.running && this.underway ? 'happy' : 'ready';
+  }
+
   private stopTimers(): void {
-    for (const timer of [this.cooldown, this.quiet, this.fade, this.settle]) clearTimeout(timer ?? undefined);
-    this.cooldown = this.quiet = this.fade = this.settle = null;
+    for (const timer of [this.cooldown, this.quiet, this.fade, this.settle, this.warmup]) clearTimeout(timer ?? undefined);
+    this.cooldown = this.quiet = this.fade = this.settle = this.warmup = null;
     this.pending = null;
   }
 }

@@ -59,7 +59,8 @@ test('a program that never asks a question does not ask for an answer', async ({
   });
   await run(page);
   await expect(page.locator('.conn-status')).toHaveText(/Program running/);
-  await page.waitForTimeout(1000);
+  // A program that keeps running makes her happy once it is under way.
+  await expect(pose(page, 'happy')).toBeVisible();
   const line = page.locator('#console-input');
   await expect(line).toHaveAttribute('placeholder', 'Your program is running');
   await expect(page.locator('.console-input')).not.toHaveClass(/asking/);
