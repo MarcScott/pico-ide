@@ -10,10 +10,10 @@ still the full record: Ellie-Dee only ever shows a copy of its latest line.
 | Mood | When | Pose |
 | --- | --- | --- |
 | Asleep | No Pico connected | Unlit, eyes closed, "z z" |
-| Ready | Connected, or a program is running but quiet | Faint glow, smiling, waving with a hand on her hip |
+| Ready | Connected, with no program running (and in a program's first second) | Faint glow, smiling, waving with a hand on her hip |
 | Talking | A program printed in the last 1.5 s | Bright glow, bobbing, gesturing, mouth cycling through four shapes |
 | Listening | Output stopped mid-line on a prompt for 0.4 s, which is what `input('Name? ')` does | Cupping an ear, tongue poking out |
-| Happy | The program finished; for 4 s | Hopping, both arms waving, sparkles |
+| Happy | A program is running, such as a `while True:` loop, once it has been going for a second; and for 4 s after a program finishes | Hopping, both arms waving, sparkles |
 | Oops | The program stopped with an error; for 8 s | Gritted teeth, sweat running down her face, scratching her head |
 
 Stopping a program returns her to Ready.

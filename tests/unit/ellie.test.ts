@@ -5,7 +5,7 @@
  */
 
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
-import { EllieModel, HAPPY_MS, OOPS_MS, PROMPT_MS, QUIET_MS, STALE_MS, UPDATE_MS } from '../../src/app/ellie';
+import { EllieModel, HAPPY_MS, OOPS_MS, PROMPT_MS, QUIET_MS, STALE_MS, UNDERWAY_MS, UPDATE_MS } from '../../src/app/ellie';
 import { drawEllie, MOODS } from '../../src/ui/ellie/drawing';
 
 function running(): EllieModel {
@@ -31,13 +31,13 @@ describe('Ellie-Dee (UX 05)', () => {
     expect(e.bubble.value).toBeNull();
   });
 
-  test('says what the program prints, goes quiet, and the bubble fades', () => {
+  test('says what the program prints, goes quiet (happy while it runs), and the bubble fades', () => {
     const e = running();
     e.output('Hello\n');
     expect(e.mood.value).toBe('talking');
     expect(e.bubble.value).toMatchObject({ text: 'Hello', kind: 'say' });
     vi.advanceTimersByTime(QUIET_MS);
-    expect(e.mood.value).toBe('ready');
+    expect(e.mood.value).toBe('happy');
     expect(e.stale.value).toBe(false);
     vi.advanceTimersByTime(STALE_MS);
     expect(e.stale.value).toBe(true);
@@ -105,7 +105,29 @@ describe('Ellie-Dee (UX 05)', () => {
     vi.advanceTimersByTime(PROMPT_MS);
     expect(e.mood.value).toBe('talking');
     vi.advanceTimersByTime(QUIET_MS);
+    expect(e.mood.value).toBe('happy');
+  });
+
+  test('a program that keeps running makes her happy once it is under way, between talking', () => {
+    const e = running();
+    vi.advanceTimersByTime(UNDERWAY_MS - 1);
     expect(e.mood.value).toBe('ready');
+    vi.advanceTimersByTime(1);
+    expect(e.mood.value).toBe('happy');
+    e.output('tick\n');
+    expect(e.mood.value).toBe('talking');
+    vi.advanceTimersByTime(QUIET_MS);
+    expect(e.mood.value).toBe('happy');
+    e.programEnded('stopped');
+    expect(e.mood.value).toBe('ready');
+  });
+
+  test('a program that fails at once never flashes happy', () => {
+    const e = running();
+    vi.advanceTimersByTime(UNDERWAY_MS / 2);
+    e.programEnded('error', 'Oops!');
+    vi.advanceTimersByTime(UNDERWAY_MS);
+    expect(e.mood.value).toBe('oops');
   });
 
   test('a finished program makes her happy for a while; the last line stays, faded', () => {
