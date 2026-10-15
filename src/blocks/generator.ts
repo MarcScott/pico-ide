@@ -483,16 +483,42 @@ function eventHandler(g: MicroPythonGenerator, block: Blockly.Block): string {
   const event = block.getFieldValue('EVENT');
   const property = EVENT_PROPERTY[block.type]?.[event];
   if (!property) return '';
+  let body = g.statementToCode(block, 'DO');
+  const comment = block.getCommentText();
+  const commentCode = comment ? g.prefixLines(comment + '\n', '# ') : '';
+
+  // One action with nothing to fill in is linked directly, as picozero's own
+  // examples do: `button.when_pressed = led.on`. The line belongs to that action,
+  // so selecting either block highlights it.
+  const only = block.getInputTargetBlock('DO');
+  const link = only && !only.getNextBlock() ? bareCall(body) : null;
+  if (only && link) {
+    const comments = link.comments.map((c) => c + '\n').join('');
+    return `${g.markBlock(block)}${commentCode}${comments}${g.markBlock(only)}${component}.${property} = ${link.target}\n`;
+  }
+
   const fn = g.nameDB_!.getDistinctName(`${component}_${event}`, Blockly.Names.NameType.PROCEDURE);
   const globals = Blockly.Variables.allUsedVarModels(block.workspace)
     .filter((v) => !COMPONENT_VAR_TYPES.has(v.getType()))
     .map((v) => g.getVariableName(v.getId()));
-  let body = g.statementToCode(block, 'DO');
   if (!body) body = g.PASS;
   const globalLine = globals.length ? `${g.INDENT}global ${globals.join(', ')}\n` : '';
-  const comment = block.getCommentText();
-  const commentCode = comment ? g.prefixLines(comment + '\n', '# ') : '';
   return `${g.markBlock(block)}${commentCode}def ${fn}():\n${globalLine}${body}\n${component}.${property} = ${fn}\n`;
+}
+
+/**
+ * When `code` is a single call with no arguments, such as `led1.on()` or `my_function()`,
+ * return what is called (`led1.on`) and any comment lines above it.
+ */
+function bareCall(code: string): { target: string; comments: string[] } | null {
+  const lines = code
+    .split('\n')
+    .map((l) => l.trim())
+    .filter((l) => l && !/^#@@\d+$/.test(l));
+  const statements = lines.filter((l) => !l.startsWith('#'));
+  if (statements.length !== 1) return null;
+  const m = /^([A-Za-z_]\w*(?:\.[A-Za-z_]\w*)?)\(\)$/.exec(statements[0]);
+  return m ? { target: m[1], comments: lines.filter((l) => l.startsWith('#')) } : null;
 }
 
 // ---------------------------------------------------------------- block generators

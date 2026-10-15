@@ -92,4 +92,51 @@ describe.skipIf(!port)('event programs keep running until Stop, then switch comp
       await mgr2.disconnect();
     }
   });
+
+  test('an event with one action links to it directly, and pressing the button runs it', async () => {
+    registerBlocks(msgs as Record<string, string>);
+    const ws = new Blockly.Workspace();
+    Blockly.serialization.workspaces.load(
+      {
+        variables: [
+          { name: 'btn', id: 'b', type: 'pico_button' },
+          { name: 'led', id: 'l', type: 'pico_led' },
+        ],
+        blocks: {
+          languageVersion: 0,
+          blocks: [
+            { type: 'pico_setup_button', fields: { COMPONENT: { id: 'b' }, PIN: '14' }, x: 0, y: 0 },
+            { type: 'pico_setup_led', fields: { COMPONENT: { id: 'l' }, PIN: '15' }, x: 0, y: 60 },
+            { type: 'pico_event_button', fields: { COMPONENT: { id: 'b' }, EVENT: 'pressed' }, x: 0, y: 120, inputs: { DO: { block: { type: 'pico_output_toggle', fields: { COMPONENT: { id: 'l' } } } } } },
+            { type: 'pico_start', x: 0, y: 240, inputs: { DO: { block: { type: 'text_print', inputs: { TEXT: { block: { type: 'text', fields: { TEXT: 'ready' } } } } } } } },
+          ],
+        },
+      } as never,
+      ws,
+    );
+    const program = generateProgram(ws);
+    expect(program.code).toContain('btn.when_pressed = led.toggle\n');
+    // No button is wired up. Pulling GP14 down makes it read 0, as pressing a button
+    // wired to GND does; this replaces the loop that keeps the program running.
+    const keepRunning = 'while True:\n        sleep(1)';
+    expect(program.code).toContain(keepRunning);
+    const presses = [
+      "Pin = __import__('machine').Pin",
+      "    for step in ('press', 'release', 'press', 'release'):",
+      "        btn._pin.init(Pin.IN, Pin.PULL_DOWN if step == 'press' else Pin.PULL_UP)",
+      '        sleep(0.3)',
+      "        print('after', step, led.is_active)",
+    ].join('\n');
+    const mgr3 = new ConnectionManager({ write: (t) => (output += t) });
+    output = '';
+    await mgr3.connect(() => NodeSerialChannel.open(port!));
+    try {
+      const result = await mgr3.runProgram(program.code.replace(keepRunning, presses), async () => undefined);
+      expect(result.ending).toBe('finished');
+      expect(output).toContain('ready');
+      expect(output.match(/after \w+ (True|False)/g)).toEqual(['after press True', 'after release True', 'after press False', 'after release False']);
+    } finally {
+      await mgr3.disconnect();
+    }
+  });
 });
