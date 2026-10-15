@@ -1511,3 +1511,9 @@ legend {
     transition: none;
   }
 }
+
+/* When a program asks a question with input(), the answer line stands out. */
+.console-input.asking input {
+  border-color: var(--go);
+  box-shadow: 0 0 0 3px rgba(23, 115, 58, 0.25);
+}

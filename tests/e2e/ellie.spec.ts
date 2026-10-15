@@ -38,8 +38,9 @@ test('she sleeps until the Pico connects, says what the program prints, listens 
   await run(page);
   await expect(bubble(page)).toContainText('What is your name?');
   await expect(pose(page, 'listening')).toBeVisible();
+  await expect(page.locator('.console-input')).toHaveClass(/asking/);
 
-  const answer = page.getByLabel('Type an answer for your program and press Enter');
+  const answer = page.getByLabel('Type your answer and press Enter');
   await answer.fill('Sam');
   await answer.press('Enter');
   await expect(bubble(page)).toContainText('Hi Sam');
@@ -47,6 +48,23 @@ test('she sleeps until the Pico connects, says what the program prints, listens 
   await expect(bubble(page)).toHaveClass(/stale/);
   // The console still has everything, including the echoed answer.
   await expect(page.locator('.console-output')).toContainText('What is your name? Sam');
+});
+
+test('a program that never asks a question does not ask for an answer', async ({ page, context }) => {
+  bridge = await installSerialBridge(context, PORT!);
+  await page.goto('/');
+  await connect(page);
+  await newPythonProject(page, 'Blink quietly', {
+    'main.py': "from machine import Pin\nfrom time import sleep\nled = Pin('LED', Pin.OUT)\nwhile True:\n    led.toggle()\n    sleep(0.2)\n",
+  });
+  await run(page);
+  await expect(page.locator('.conn-status')).toHaveText(/Program running/);
+  await page.waitForTimeout(1000);
+  const line = page.locator('#console-input');
+  await expect(line).toHaveAttribute('placeholder', 'Your program is running');
+  await expect(page.locator('.console-input')).not.toHaveClass(/asking/);
+  await page.getByRole('button', { name: 'Stop', exact: true }).click();
+  await expect(page.locator('.conn-status')).toHaveText(/Pico ready/);
 });
 
 test('an error makes her say oops in a dashed hint bubble that names the line', async ({ page, context }) => {

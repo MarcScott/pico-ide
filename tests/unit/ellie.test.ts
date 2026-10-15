@@ -82,10 +82,13 @@ describe('Ellie-Dee (UX 05)', () => {
     e.output("What's your name? ");
     vi.advanceTimersByTime(UPDATE_MS);
     expect(e.bubble.value!.text).toBe("What's your name?");
+    expect(e.asking.value).toBe(false);
     vi.advanceTimersByTime(PROMPT_MS);
     expect(e.mood.value).toBe('listening');
+    expect(e.asking.value).toBe(true);
     e.inputSent('Sam');
     expect(e.mood.value).toBe('ready');
+    expect(e.asking.value).toBe(false);
     e.output('Sam\n'); // MicroPython echoes what was typed
     vi.advanceTimersByTime(UPDATE_MS);
     expect(e.bubble.value!.text).toBe("What's your name?");
