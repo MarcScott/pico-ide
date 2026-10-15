@@ -18,6 +18,7 @@ import { consoleInput, installLibrary, restartRuntime } from '../app/board';
 import { saveSettings } from '../app/settings';
 import { openFirmwareGuide } from './dialogs/firmware';
 import { EllieDee } from './EllieDee';
+import { ellie } from '../app/ellie';
 
 export function ConsolePanel() {
   const entries = consoleModel.entries.value;
@@ -171,9 +172,11 @@ function ConsoleInput({ running, ready }: { running: boolean; ready: boolean }) 
     }
   };
 
-  const label = running ? t('console.inputRunning') : ready ? t('console.inputReady') : t('console.inputDisconnected');
+  // Only ask for an answer when the program seems to be waiting at an input() prompt.
+  const asking = running && ellie.asking.value;
+  const label = asking ? t('console.inputAsking') : running ? t('console.inputRunning') : ready ? t('console.inputReady') : t('console.inputDisconnected');
   return (
-    <form class="console-input" onSubmit={submit} dir="ltr">
+    <form class={`console-input${asking ? ' asking' : ''}`} onSubmit={submit} dir="ltr">
       <span class="prompt" aria-hidden="true">
         {running ? '›' : continuing ? '...' : '>>>'}
       </span>

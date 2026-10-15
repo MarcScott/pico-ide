@@ -30,6 +30,13 @@ Stopping a program returns her to Ready.
 - The bubble sits beside her head with its tail angled down to her mouth, and pops in from there.
   It fades after 5 s without new output, and stays faded when a program ends, until the next Run.
 
+## The console's answer line
+
+While a program runs, the console's input line says "Your program is running". Only when Ellie-Dee is
+listening, because the program stopped on an `input()` prompt, does it change to "Type your answer
+and press Enter" and stand out. Screen readers are told once that the program is asking a question.
+Typing an answer works at any time, for programs that call `input()` without a prompt.
+
 ## Accessibility
 
 - She is hidden from screen readers (`aria-hidden`); the console is the only part that is

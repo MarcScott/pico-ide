@@ -100,7 +100,7 @@ test.describe('with a Pico', () => {
     await connect(page);
     await run(page);
     await expect(consoleOut(page)).toContainText('What is your name?');
-    const input = page.getByLabel('Type an answer for your program and press Enter');
+    const input = page.getByLabel('Type your answer and press Enter');
     await input.fill('Ada');
     await input.press('Enter');
     await expect(consoleOut(page)).toContainText('Hello, Ada!');

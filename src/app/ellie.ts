@@ -8,9 +8,10 @@
 // (UX 05). This model turns run events into her mood and her bubble. The
 // console stays the full record and the only part screen readers announce.
 
-import { effect, signal } from '@preact/signals';
+import { computed, effect, signal } from '@preact/signals';
 import type { ConnectionManager } from '../transport/connection';
 import type { ConsoleModel } from './console';
+import { t } from '../i18n';
 
 export type EllieMood = 'asleep' | 'ready' | 'talking' | 'listening' | 'happy' | 'oops';
 
@@ -41,6 +42,8 @@ export class EllieModel {
   readonly mood = signal<EllieMood>('asleep');
   readonly bubble = signal<EllieBubble | null>(null);
   readonly stale = signal(false);
+  /** The program seems to be waiting at an input() prompt, so the console asks for an answer. */
+  readonly asking = computed(() => this.mood.value === 'listening');
   private running = false;
   /** Output since the last newline. */
   private line = '';
@@ -187,9 +190,17 @@ export function initEllie(connection: ConnectionManager, consoleModel: ConsoleMo
   consoleModel.onOutput = (text) => {
     if (connection.state.value === 'running') ellie.output(text);
   };
-  return effect(() => {
+  const follow = effect(() => {
     const state = connection.state.value;
     if (state === 'disconnected' || state === 'error') ellie.disconnected();
     else if (state === 'ready') ellie.connected();
   });
+  // Ellie-Dee is hidden from screen readers, so say when a program asks a question.
+  const ask = effect(() => {
+    if (ellie.asking.value) consoleModel.announce(t('console.asking'));
+  });
+  return () => {
+    follow();
+    ask();
+  };
 }
