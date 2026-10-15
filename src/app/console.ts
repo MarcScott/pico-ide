@@ -38,11 +38,14 @@ export class ConsoleModel implements ConsoleSink {
   readonly entries = signal<ConsoleEntry[]>([]);
   /** Short messages for screen readers (UX 02, AT 12). */
   readonly announcement = signal<string>('');
+  /** Hears program output as it arrives (Ellie-Dee). */
+  onOutput: ((text: string) => void) | null = null;
   private size = 0;
 
   write(text: string, kind: ConsoleKind): void {
     const clean = sanitize(text);
     if (!clean) return;
+    if (kind === 'output') this.onOutput?.(clean);
     const list = this.entries.value;
     const last = list[list.length - 1];
     let next: ConsoleEntry[];

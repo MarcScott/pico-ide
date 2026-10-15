@@ -1150,8 +1150,17 @@ legend {
   gap: 0.2rem;
 }
 
+/* The output and Ellie-Dee share the console's middle row. Ellie-Dee's size follows its height. */
+.console-body {
+  flex: 1;
+  display: flex;
+  min-block-size: 0;
+  container: console / size;
+}
+
 .console-output {
   flex: 1;
+  min-inline-size: 0;
   overflow: auto;
   padding: 0.4rem 0.7rem;
   font-family: var(--mono);
@@ -1310,5 +1319,195 @@ legend {
   .preview {
     border-inline-start: none;
     border-block-start: 1px solid var(--border);
+  }
+}
+
+/* Ellie-Dee (UX 05) -------------------------------------------------------
+   She stands at the end of the console with her speech bubble beside her
+   head; the tail angles down to her mouth. Her space has a fixed width so
+   the console text does not move when a bubble comes and goes. */
+.ellie {
+  --ld-outline: #262630;
+  --ld-w: clamp(44px, calc((100cqh - 12px) * 0.76), 104px);
+  --ld-bubble: 210px;
+  flex: none;
+  display: flex;
+  align-items: flex-end;
+  justify-content: flex-end;
+  inline-size: calc(var(--ld-w) + var(--ld-bubble) + 14px);
+  padding-block: 6px;
+  padding-inline: 4px 10px;
+  background: #fcfcfd;
+  pointer-events: none;
+}
+
+.ellie-figure {
+  flex: none;
+  inline-size: var(--ld-w);
+}
+
+.ellie-figure svg {
+  display: block;
+  inline-size: 100%;
+  block-size: auto;
+  overflow: visible;
+}
+
+.ellie-bubble {
+  position: relative;
+  z-index: 1;
+  max-inline-size: var(--ld-bubble);
+  margin-block-end: calc(var(--ld-w) * 0.635 + 17px);
+  margin-inline-end: calc(5px - var(--ld-w) * 0.21);
+  padding: 0.4rem 0.7rem;
+  background: var(--panel);
+  color: var(--text);
+  border: 2px solid var(--ld-outline);
+  border-radius: 14px;
+  box-shadow: 0 2px 0 rgba(20, 30, 25, 0.12);
+  font-family: var(--sans);
+  transform-origin: calc(100% + 5px) calc(100% + 17px);
+  animation: ellie-pop 0.2s ease-out;
+  transition: opacity 0.4s;
+}
+
+[dir='rtl'] .ellie-bubble {
+  transform-origin: -5px calc(100% + 17px);
+}
+
+.ellie-bubble.stale {
+  opacity: 0.55;
+}
+
+.ellie-hint {
+  background: var(--warn-bg);
+  border-style: dashed;
+}
+
+.ellie-text {
+  margin: 0;
+  font-size: 0.95rem;
+  line-height: 1.35;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.ellie-more {
+  margin: 0.2rem 0 0;
+  font-size: 0.75rem;
+  color: var(--text-muted);
+}
+
+.ellie-tail {
+  position: absolute;
+  inset-block-start: 100%;
+  inset-inline-end: -8px;
+  inline-size: 46px;
+  block-size: 20px;
+  overflow: visible;
+}
+
+[dir='rtl'] .ellie-tail {
+  transform: scaleX(-1);
+}
+
+.ellie-tail .tf {
+  fill: var(--panel);
+}
+
+.ellie-hint .ellie-tail .tf {
+  fill: var(--warn-bg);
+}
+
+.ellie-tail .ts {
+  fill: none;
+  stroke: var(--ld-outline);
+  stroke-width: 2px;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+  vector-effect: non-scaling-stroke;
+}
+
+.ellie-hint .ellie-tail .ts {
+  stroke-dasharray: 4 3;
+}
+
+@keyframes ellie-pop {
+  from { transform: scale(0.6); opacity: 0; }
+  to { transform: none; opacity: 1; }
+}
+
+@container console (max-width: 560px) {
+  .ellie { --ld-bubble: 140px; }
+  .ellie-text { font-size: 0.85rem; -webkit-line-clamp: 2; }
+}
+
+@container console (max-width: 360px) {
+  .ellie { --ld-bubble: 0px; }
+  .ellie-bubble { display: none; }
+}
+
+@container console (max-height: 64px) {
+  .ellie { display: none; }
+}
+
+/* Her drawing is still; these move her when the "move" setting is on. */
+.ld .ld-v { opacity: 0; }
+.ld .ld-v1 { opacity: 1; }
+.ld .ld-all, .ld .ld-bod { transform-box: fill-box; transform-origin: 50% 100%; }
+.ld .ld-arm { transform-box: view-box; }
+.ld .ld-blink, .ld .ld-spark { transform-box: fill-box; transform-origin: center; }
+.ellie.animate .ld .ld-blink { animation: ld-blink 4.6s infinite; }
+.ellie.animate .ld.asleep .ld-bod, .ellie.animate .ld.ready .ld-bod { animation: ld-breathe 1.6s ease-in-out infinite alternate; }
+.ellie.animate .ld.asleep .ld-z { animation: ld-float 3s ease-in-out infinite; }
+.ellie.animate .ld.asleep .ld-z2 { animation-delay: 1.5s; }
+.ellie.animate .ld.ready .ld-wave { animation: ld-wave 2.8s ease-in-out infinite; }
+.ellie.animate .ld.talking .ld-bod { animation: ld-bob 0.26s ease-in-out infinite alternate; }
+.ellie.animate .ld.talking .ld-gesture { animation: ld-gesture 0.52s ease-in-out infinite alternate; }
+.ellie.animate .ld.talking .ld-halo { animation: ld-pulse 0.36s ease-in-out infinite alternate; }
+.ellie.animate .ld.talking .ld-v1 { animation: ld-v1 0.72s step-end infinite; }
+.ellie.animate .ld.talking .ld-v2 { animation: ld-v2 0.72s step-end infinite; }
+.ellie.animate .ld.talking .ld-v3 { animation: ld-v3 0.72s step-end infinite; }
+.ellie.animate .ld.talking .ld-v4 { animation: ld-v4 0.72s step-end infinite; }
+.ellie.animate .ld.listening .ld-bod { animation: ld-tilt 1.8s ease-in-out infinite alternate; }
+.ellie.animate .ld.happy .ld-all { animation: ld-hop 0.9s ease-in-out infinite; }
+.ellie.animate .ld.happy .ld-cheerL { animation: ld-cheerL 0.45s ease-in-out infinite alternate; }
+.ellie.animate .ld.happy .ld-cheerR { animation: ld-cheerR 0.45s ease-in-out infinite alternate; }
+.ellie.animate .ld.happy .ld-spark { animation: ld-twinkle 0.6s ease-in-out infinite alternate; }
+.ellie.animate .ld.oops .ld-bod { animation: ld-shake 2.4s ease-in-out infinite; }
+.ellie.animate .ld.oops .ld-sweat { animation: ld-drip 2s ease-in infinite; }
+.ld.still, .ld.still * { animation: none !important; }
+@keyframes ld-blink { 0%, 93%, 100% { transform: scaleY(1); } 95% { transform: scaleY(0.1); } }
+@keyframes ld-breathe { from { transform: scale(1, 1); } to { transform: scale(1.01, 1.03); } }
+@keyframes ld-float { 0% { transform: translate(0, 4px); opacity: 0; } 25% { opacity: 1; } 100% { transform: translate(5px, -10px); opacity: 0; } }
+@keyframes ld-wave { 0%, 46%, 100% { transform: rotate(0deg); } 10%, 30% { transform: rotate(-18deg); } 20%, 40% { transform: rotate(10deg); } }
+@keyframes ld-bob { from { transform: translateY(0) scale(1, 1); } to { transform: translateY(-2.5px) scale(0.99, 1.025); } }
+@keyframes ld-gesture { from { transform: rotate(-9deg); } to { transform: rotate(10deg); } }
+@keyframes ld-pulse { from { opacity: 0.75; } to { opacity: 1; } }
+@keyframes ld-tilt { from { transform: rotate(-3deg); } to { transform: rotate(4deg); } }
+@keyframes ld-hop { 0%, 100% { transform: translateY(0) scale(1, 1); } 15% { transform: translateY(0) scale(1.05, 0.93); } 40% { transform: translateY(-11px) scale(0.97, 1.05); } 62% { transform: translateY(0) scale(1.05, 0.94); } 76% { transform: translateY(0) scale(1, 1); } }
+@keyframes ld-cheerL { from { transform: rotate(12deg); } to { transform: rotate(-10deg); } }
+@keyframes ld-cheerR { from { transform: rotate(-12deg); } to { transform: rotate(10deg); } }
+@keyframes ld-twinkle { from { transform: scale(0.6) rotate(0deg); } to { transform: scale(1.15) rotate(25deg); } }
+@keyframes ld-shake { 0%, 58%, 100% { transform: rotate(0deg); } 62% { transform: rotate(-5deg); } 66% { transform: rotate(5deg); } 70% { transform: rotate(-4deg); } 74% { transform: rotate(3deg); } 78% { transform: rotate(0deg); } }
+@keyframes ld-drip { 0% { transform: translate(0, 0); opacity: 0; } 15% { opacity: 1; } 45% { transform: translate(-1.5px, 11px); } 85% { transform: translate(-2.5px, 30px); opacity: 1; } 100% { transform: translate(-2.5px, 34px); opacity: 0; } }
+/* Talking mouth: open, half, closed, open, ee, closed. */
+@keyframes ld-v1 { 0% { opacity: 1; } 16.667% { opacity: 0; } 50% { opacity: 1; } 66.667% { opacity: 0; } 100% { opacity: 0; } }
+@keyframes ld-v2 { 0% { opacity: 0; } 16.667% { opacity: 1; } 33.333% { opacity: 0; } 100% { opacity: 0; } }
+@keyframes ld-v3 { 0% { opacity: 0; } 33.333% { opacity: 1; } 50% { opacity: 0; } 83.333% { opacity: 1; } 100% { opacity: 1; } }
+@keyframes ld-v4 { 0% { opacity: 0; } 66.667% { opacity: 1; } 83.333% { opacity: 0; } 100% { opacity: 0; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .ellie .ld,
+  .ellie .ld *,
+  .ellie-bubble {
+    animation: none !important;
+  }
+  .ellie-bubble {
+    transition: none;
   }
 }

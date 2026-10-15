@@ -54,6 +54,7 @@ import { showRunProblems, askAboutLibraries, showStopFailed, type LibraryNeed } 
 import { confirmStartupInstall, type StartupPlanFile } from '../ui/dialogs/startup';
 import { confirmLibraryInstall, showLibraryRejection, confirmLibraryRemove } from '../ui/dialogs/libraries';
 import { alertDialog } from '../ui/dialogs/basic';
+import { ellie } from './ellie';
 
 let lastPort: SerialPort | null = null;
 
@@ -326,17 +327,21 @@ export async function run(): Promise<void> {
 
   consoleModel.notice(fromBlocks ? t('run.startingBlocks') : t('run.starting', { name: p.entry }), 'info');
   reveal.value = null;
+  ellie.programStarted();
   try {
     const outcome = await connection.runProgram(source, (ctx) => syncRunFiles(ctx, files), { workingDir: RUN_DIR });
     if (outcome.ending === 'finished') {
       consoleModel.notice(t('run.finished'), 'success');
+      ellie.programEnded('finished');
     } else if (outcome.ending === 'stopped') {
       consoleModel.notice(t(stoppedMessage(outcome.traceback, fromBlocks)), 'info');
+      ellie.programEnded('stopped');
     } else {
-      reportProgramError(outcome.traceback, p, fromBlocks);
+      ellie.programEnded('error', reportProgramError(outcome.traceback, p, fromBlocks));
     }
   } catch (err) {
     reportBoardError(err, 'run');
+    ellie.programEnded('stopped');
   }
 }
 
@@ -349,7 +354,8 @@ function stoppedMessage(traceback: string, fromBlocks: boolean): string {
   return 'run.stoppedBlocks';
 }
 
-function reportProgramError(traceback: string, p: Project, fromBlocks: boolean): void {
+/** Show the error in the console and go to its line; returns Ellie-Dee's short hint. */
+function reportProgramError(traceback: string, p: Project, fromBlocks: boolean): string {
   const entryName = fromBlocks ? 'main.py' : p.entry;
   const tb = parseTraceback(traceback, entryName);
   const cat = catalogue.value;
@@ -364,11 +370,16 @@ function reportProgramError(traceback: string, p: Project, fromBlocks: boolean):
   if (frame) {
     if (fromBlocks) {
       const blockId = generated.value?.lineBlocks[frame.line - 1];
-      if (blockId) reveal.value = { blockId };
+      if (blockId) {
+        reveal.value = { blockId };
+        return t('ellie.hint.block');
+      }
     } else if (frame.file) {
       reveal.value = { file: frame.file, line: frame.line };
+      return t('ellie.hint.line', { line: frame.line, file: frame.file });
     }
   }
+  return t('ellie.hint.general');
 }
 
 /** Copy project modules and data files into the run folder (RUN 01). */
@@ -429,6 +440,7 @@ export async function restartRuntime(): Promise<void> {
 /** Send a console line: REPL command when idle, input() text when running. */
 export async function consoleInput(line: string): Promise<void> {
   if (connection.state.value === 'running') {
+    ellie.inputSent(line);
     await connection.sendInput(line + '\r');
     return;
   }

@@ -60,6 +60,14 @@ function SettingsDialog({ close }: { close: () => void }) {
           </select>
         </label>
         <label class="check">
+          <input type="checkbox" checked={s.ellie} onChange={(e) => void update({ ...s, ellie: (e.target as HTMLInputElement).checked })} />
+          <span>{t('settings.ellie')}</span>
+        </label>
+        <label class="check">
+          <input type="checkbox" checked={s.ellieMotion} disabled={!s.ellie} onChange={(e) => void update({ ...s, ellieMotion: (e.target as HTMLInputElement).checked })} />
+          <span>{t('settings.ellieMotion')}</span>
+        </label>
+        <label class="check">
           <input type="checkbox" checked={s.showAllPorts} onChange={(e) => void update({ ...s, showAllPorts: (e.target as HTMLInputElement).checked })} />
           <span>{t('settings.showAllPorts')}</span>
         </label>

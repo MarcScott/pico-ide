@@ -17,6 +17,7 @@ import { Button, Icon } from './kit';
 import { consoleInput, installLibrary, restartRuntime } from '../app/board';
 import { saveSettings } from '../app/settings';
 import { openFirmwareGuide } from './dialogs/firmware';
+import { EllieDee } from './EllieDee';
 
 export function ConsolePanel() {
   const entries = consoleModel.entries.value;
@@ -37,23 +38,26 @@ export function ConsolePanel() {
           <Button variant="quiet" icon="trash" label={t('console.clear')} onClick={() => consoleModel.clear()} />
         </div>
       </div>
-      <div
-        ref={out}
-        class="console-output"
-        role="log"
-        aria-live="off"
-        aria-label={t('console.outputLabel')}
-        tabIndex={0}
-        dir="ltr"
-        onScroll={(e) => {
-          const el = e.currentTarget as HTMLDivElement;
-          stick.current = el.scrollHeight - el.scrollTop - el.clientHeight < 24;
-        }}
-      >
-        {entries.length === 0 && <p class="console-empty" dir="auto">{t('console.empty')}</p>}
-        {entries.map((e) => (
-          <Entry key={e.id} entry={e} />
-        ))}
+      <div class="console-body">
+        <div
+          ref={out}
+          class="console-output"
+          role="log"
+          aria-live="off"
+          aria-label={t('console.outputLabel')}
+          tabIndex={0}
+          dir="ltr"
+          onScroll={(e) => {
+            const el = e.currentTarget as HTMLDivElement;
+            stick.current = el.scrollHeight - el.scrollTop - el.clientHeight < 24;
+          }}
+        >
+          {entries.length === 0 && <p class="console-empty" dir="auto">{t('console.empty')}</p>}
+          {entries.map((e) => (
+            <Entry key={e.id} entry={e} />
+          ))}
+        </div>
+        <EllieDee />
       </div>
       <ConsoleInput running={state === 'running'} ready={state === 'ready'} />
     </section>
