@@ -13,8 +13,8 @@ import type { BoardProfileId } from '../board/profiles';
 export const PROJECT_FORMAT_VERSION = 1;
 /** Version of the custom Detect/Do block definitions. */
 export const BLOCKSET_VERSION = 1;
-/** Version of the MicroPython generator. */
-export const GENERATOR_VERSION = 1;
+/** Version of the MicroPython generator. 2: an event with one simple action links to it directly. */
+export const GENERATOR_VERSION = 2;
 
 export type EditorMode = 'blocks' | 'python';
 

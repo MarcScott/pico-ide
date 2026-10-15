@@ -83,6 +83,69 @@ describe('MicroPython generator (BLK 06, BLK 08, BLK 09, RUN 05)', () => {
     expect(p.code).toContain('Number = (int, float)');
   });
 
+  test('an event with one simple action links to it directly, as in picozero examples', () => {
+    const hat = (event: string, action: J, y: number) => ({ type: 'pico_event_button', fields: { COMPONENT: { id: 'b1' }, EVENT: event }, x: 0, y, inputs: { DO: { block: action } } });
+    const ws = load(
+      program(vars(['led1', 'l1', 'pico_led'], ['btn', 'b1', 'pico_button']), [
+        led('l1'),
+        { type: 'pico_setup_button', fields: { COMPONENT: { id: 'b1' }, PIN: '14' }, x: 0, y: 300 },
+        hat('pressed', { type: 'pico_output_onoff', id: 'on', fields: { COMPONENT: { id: 'l1' }, STATE: 'on' } }, 400),
+        hat('released', { type: 'pico_output_onoff', fields: { COMPONENT: { id: 'l1' }, STATE: 'off' }, icons: { comment: { text: 'lights out', pinned: false, height: 80, width: 160 } } }, 500),
+      ]),
+    );
+    const p = generateProgram(ws);
+    expect(p.code).toContain('btn.when_pressed = led1.on\n');
+    expect(p.code).toContain('# lights out\nbtn.when_released = led1.off\n');
+    expect(p.code).not.toContain('def btn_');
+    expect(p.keepsRunning).toBe(true);
+    // The line belongs to the action, so selecting the action or its event highlights it.
+    expect(p.lineBlocks[p.code.split('\n').indexOf('btn.when_pressed = led1.on')]).toBe('on');
+  });
+
+  test('the onboard LED and your own functions link directly too', () => {
+    const ws = load(
+      program(vars(['btn', 'b1', 'pico_button']), [
+        { type: 'pico_setup_button', fields: { COMPONENT: { id: 'b1' }, PIN: '14' }, x: 0, y: 300 },
+        { type: 'procedures_defnoreturn', fields: { NAME: 'celebrate' }, x: 0, y: 400, inputs: { STACK: { block: { type: 'text_print', inputs: { TEXT: { block: { type: 'text', fields: { TEXT: 'yay' } } } } } } } },
+        { type: 'pico_event_button', fields: { COMPONENT: { id: 'b1' }, EVENT: 'pressed' }, x: 0, y: 500, inputs: { DO: { block: { type: 'procedures_callnoreturn', extraState: { name: 'celebrate' } } } } },
+        { type: 'pico_event_button', fields: { COMPONENT: { id: 'b1' }, EVENT: 'released' }, x: 0, y: 600, inputs: { DO: { block: { type: 'pico_onboard_led_toggle' } } } },
+      ]),
+    );
+    const code = generateProgram(ws).code;
+    expect(code).toContain('btn.when_pressed = celebrate\n');
+    expect(code).toContain('btn.when_released = pico_led.toggle\n');
+    expect(code).toMatch(/from picozero import .*pico_led/);
+    expect(code.indexOf('def celebrate')).toBeLessThan(code.indexOf('btn.when_pressed = celebrate'));
+  });
+
+  test('events with several blocks, or a block with inputs, keep a function', () => {
+    const ws = load(
+      program(vars(['led1', 'l1', 'pico_led'], ['btn', 'b1', 'pico_button']), [
+        led('l1'),
+        { type: 'pico_setup_button', fields: { COMPONENT: { id: 'b1' }, PIN: '14' }, x: 0, y: 300 },
+        {
+          type: 'pico_event_button',
+          fields: { COMPONENT: { id: 'b1' }, EVENT: 'pressed' },
+          x: 0,
+          y: 400,
+          inputs: { DO: { block: { type: 'pico_output_toggle', fields: { COMPONENT: { id: 'l1' } }, next: { block: { type: 'text_print', inputs: { TEXT: { block: { type: 'text', fields: { TEXT: 'pressed' } } } } } } } } },
+        },
+        {
+          type: 'pico_event_button',
+          fields: { COMPONENT: { id: 'b1' }, EVENT: 'released' },
+          x: 0,
+          y: 500,
+          inputs: { DO: { block: { type: 'pico_output_blink', fields: { COMPONENT: { id: 'l1' } }, inputs: { TIMES: num(2), ON: num(0.5), OFF: num(0.5) } } } },
+        },
+      ]),
+    );
+    const code = generateProgram(ws).code;
+    expect(code).toContain("def btn_pressed():\n    led1.toggle()\n    print('pressed')\n");
+    expect(code).toContain('btn.when_pressed = btn_pressed\n');
+    expect(code).toContain('def btn_released():\n    led1.blink(');
+    expect(code).toContain('btn.when_released = btn_released\n');
+  });
+
   test('percentages, times and counts convert to picozero values (DEV 01)', () => {
     const ws = load(
       program(vars(['led1', 'l1', 'pico_led'], ['spk', 's1', 'pico_speaker'], ['n', 'n', '']), [led('l1'), { type: 'pico_setup_speaker', fields: { COMPONENT: { id: 's1' }, PIN: '5' }, x: 0, y: 300 }], [

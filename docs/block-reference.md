@@ -28,13 +28,13 @@ number is what MicroPython uses, the pin number is the physical header position.
 | --- | --- | --- | --- |
 | button *name* on pin *P* | `Button(P)` | GP pin (any header pin) | Internal pull-up, 20 ms debounce. Wire button between the pin and GND. |
 | *button* is pressed / released | `.is_pressed` / `.is_released` | → Boolean | |
-| when *button* is pressed / released | `.when_pressed` / `.when_released` = handler | statement input | Handler runs via `micropython.schedule` between other statements. The program keeps running after the start stack so events can fire (BLK 08). |
+| when *button* is pressed / released | `.when_pressed` / `.when_released` = handler | statement input | Handler runs via `micropython.schedule` between other statements. The program keeps running after the start stack so events can fire (BLK 08). One action with nothing to fill in (turn on or off, toggle, a servo preset, stop, or one of your own functions without inputs) is linked directly, as in picozero's examples: `button.when_pressed = led.on`. Anything else becomes a function, `def button_pressed():`. |
 | switch *name* on pin *P* | `Switch(P)` | GP pin | Pull-up, 20 ms debounce. |
 | *switch* is closed / open | `.is_closed` / `.is_open` | → Boolean | |
 | when *switch* is closed / opened | `.when_closed` / `.when_opened` | statement input | As button events. |
 | digital input *name* on pin *P* (connects to 3V3 / GND) | `DigitalInputDevice(P, pull_up=False/True)` | GP pin, wiring choice | "connects to 3V3" = pull-down, active high; "connects to GND" = pull-up, active low. |
 | *input* is active / inactive | `.is_active` / `.is_inactive` | → Boolean | |
-| when *input* becomes active / inactive | `.when_activated` / `.when_deactivated` | statement input | |
+| when *input* becomes active / inactive | `.when_activated` / `.when_deactivated` | statement input | As button events. |
 | potentiometer *name* on pin *P* | `Potentiometer(P)` | GP26, GP27 or GP28 only (ADC) | Other pins are refused in the dialog and reported if typed into a project. |
 | *dial* percent / value 0 to 1 / voltage | `round(d.value * 100)` / `d.value` / `d.voltage` | → Number | percent: 0–100 integer; value: 0.0–1.0; voltage: 0–3.3 V (`value * 3.3`). |
 | chip temperature °C | `round(pico_temp_sensor.temp, 1)` | → Number, °C | Temperature of the RP2040/RP2350 die, not the room; labelled "chip temperature" (DEV 03). One decimal place. |
