@@ -69,6 +69,7 @@ Details, and the checks that still need a person, are in [docs/testing.md](docs/
 - [Requirements](docs/requirements.md) (Draft 0.2)
 - [Requirements traceability](docs/requirements-traceability.md)
 - [Architecture](docs/architecture.md)
+- [Ellie-Dee](docs/ellie-dee.md), the LED character beside the console
 - [Block reference](docs/block-reference.md) (DEV 01)
 - [picozero coverage](docs/picozero-coverage.md) (DEV 04)
 - [Compatibility matrix](docs/compatibility-matrix.md) (QUAL 02)

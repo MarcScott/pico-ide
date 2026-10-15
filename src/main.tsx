@@ -26,6 +26,7 @@ import { registerServiceWorker } from './offline/client';
 import { serialSupport } from './transport/webserial';
 import { alertDialog, confirm, prompt } from './ui/dialogs/basic';
 import { reconnect } from './app/board';
+import { initEllie } from './app/ellie';
 import { connection } from './app/state';
 
 function installBlocklyDialogs(): void {
@@ -64,6 +65,7 @@ async function boot(): Promise<void> {
   if (last) setOpenProject(last);
   else await newProject({ name: t(STARTERS[0].nameKey), mode: 'blocks', starter: STARTERS[0] });
 
+  initEllie(connection, consoleModel);
   render(<App />, document.getElementById('app')!);
 
   if (!store.persistent) {

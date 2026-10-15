@@ -40,6 +40,9 @@ export interface Settings {
   consoleHeight: number;
   previewOpen: boolean;
   offlineHintDismissed?: boolean;
+  /** Ellie-Dee beside the console, and whether she moves (UX 05). */
+  ellie: boolean;
+  ellieMotion: boolean;
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -52,6 +55,8 @@ export const DEFAULT_SETTINGS: Settings = {
   showAllPorts: false,
   consoleHeight: 220,
   previewOpen: true,
+  ellie: true,
+  ellieMotion: true,
 };
 
 export const settings = signal<Settings>(DEFAULT_SETTINGS);

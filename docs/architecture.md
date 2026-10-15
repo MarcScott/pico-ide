@@ -111,6 +111,13 @@ caches nothing until the user prepares offline use; it then downloads into a new
 every file and switches atomically. Navigation and asset requests are served from the active cache
 first. The page controls updates.
 
+## Ellie-Dee
+
+`src/app/ellie.ts` hears program output through `ConsoleModel.onOutput` while a program is running,
+and follows the connection state and the end of each run. From those it keeps two signals, her mood
+and her speech bubble, which `src/ui/EllieDee.tsx` draws at the end of the console. The console stays
+the record and the only part announced to screen readers. See [ellie-dee.md](ellie-dee.md).
+
 ## Translation and direction
 
 All interface text is in `src/i18n/locales/<lang>.json`; block text in `src/i18n/blocks/<lang>.json`

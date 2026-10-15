@@ -130,7 +130,7 @@ driving the real IDE against the Pico). See `testing.md`.
 | UX 02 | Done | Every state has text and icon as well as colour; failures name the operation and a next step. |
 | UX 03 | Done† | Keyboard operation and visible focus (E AT 12); accessible names; contrast-checked block and UI colours; text size setting. Blockly 13's keyboard navigation and ARIA apply to the custom blocks. Needs a screen reader pass. |
 | UX 04 | Done | Starters: blink an LED, button and LED, dial (analogue sensor), print temperature, plus two Python starters; each lists hardware and libraries. |
-| UX 05 | Done† | Short, concrete wording and progressive detail. Target age range chosen: 8–12 (2026-10-14); wording still to be checked against that age range. |
+| UX 05 | Done† | Short, concrete wording and progressive detail, reviewed for readers aged 8–12 (`wording-review.md`). Ellie-Dee repeats program output in a speech bubble and shows the Pico's state by her pose (`ellie-dee.md`; U ellie, E ellie). Still to test with children (AT 17). |
 | L10N 01 | Done | All text in resource files with stable keys, plurals, English fallback, language setting (U i18n, E AT 15). |
 | L10N 02 | Done | Identifiers separate from labels; generated code independent of language (U blocks, E AT 15). |
 | L10N 03 | Done | Logical CSS; shared direction settings; independent UI and Blocks direction; code always LTR (E AT 18). |
