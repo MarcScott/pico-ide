@@ -28,7 +28,7 @@ driving the real IDE against the Pico). See `testing.md`.
 | D 08 Offline | Done | E offline.spec |
 | D 09 Install firmware from the browser | Done | **Install MicroPython** writes the bundled UF2 (all four boards) through the boot ROM's PICOBOOT interface over WebUSB, checks every sector by reading it back, restarts the Pico and connects again. A connected Pico is restarted into BOOTSEL mode with `machine.bootloader()`, so no button is needed. Only the sectors the firmware covers are written, so files on the Pico are kept. Fallbacks: save the UF2 straight onto the BOOTSEL drive, or copy it by hand. U firmware (simulated boot ROM); E firmware.spec (`PICO_FLASH=1`): two installs on a real Pico, files unchanged. Not yet tried: Windows, a Pico 2, the drive fallback in real Chrome. |
 | D 10 Hosted first | Done (build) | `deployment.md`; not yet deployed |
-| D 11 Detect → Decide → Do categories | Partial | Agreed 2026-10-20; not yet built (BLK 01). |
+| D 11 Detect → Decide → Do categories | Done | Agreed 2026-10-20; see BLK 01. |
 
 ## Offline and deployment
 
@@ -77,7 +77,7 @@ driving the real IDE against the Pico). See `testing.md`.
 
 | ID | Status | Evidence / notes |
 | --- | --- | --- |
-| BLK 01 | Partial | Changed 2026-10-20 (D 11). Built: a flat list of Logic, Loops, Math, Text, Lists, Variables, Functions, Colour, Detect, Do with stable `toolboxitemid`s; labels from resources. Missing: Detect, Decide and Do at the top with the Blockly categories inside Decide, Functions after Do, ask in Detect and print in Do. |
+| BLK 01 | Done | Changed 2026-10-20 (D 11). Detect, Decide and Do at the top, joined by a line between their circles; Decide is open and shows Logic's blocks, with Loops, Variables, Math, Text, Lists and Colour inside it; Functions after a divider. Ask is in Detect and print in Do, each block in one category only. Stable `toolboxitemid`s; labels from resources (U toolbox; E ui BLK 01, including the keyboard). |
 | BLK 02 | Done | Blockly 13 drag and drop, zoom, pan, duplicate, delete, undo/redo, comments; positions and settings saved. |
 | BLK 03 | Done | Typed Boolean/Number/String/Colour inputs; default shadows; units in labels; tooltips on every block (U i18n); empty-input warnings (U blocks). |
 | BLK 04 | Done | Add a component from Detect/Do or the Components panel; names checked; pins chosen; reused through dropdowns; initialised once before use (U blocks). |
@@ -148,7 +148,7 @@ driving the real IDE against the Pico). See `testing.md`.
 | --- | --- | --- |
 | AT 01 | Partial | Chrome 155 on macOS; chooser cancel and busy port tested. Other browsers/OSes and the real chooser need manual runs. |
 | AT 02 | Done | E acceptance. |
-| AT 03 | Done† | Button-and-LED starter uses Detect, Do, Logic and Loops; exported Python is identical to the generated program (E AT 06). Behaviour with a real button still to check. |
+| AT 03 | Done† | Button-and-LED starter uses Detect, Decide (Logic's blocks and Loops) and Do; exported Python is identical to the generated program (E AT 06). Behaviour with a real button still to check. |
 | AT 04 | Done | E libraries (the ssd1306 example needs a display). |
 | AT 05 | Done | E libraries. |
 | AT 06 | Done | E acceptance. |

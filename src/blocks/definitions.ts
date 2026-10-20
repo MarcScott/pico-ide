@@ -409,6 +409,53 @@ export function defineBlocks(): void {
   defined = true;
   registerExtensions();
   Blockly.common.defineBlocks(Blockly.common.createBlockDefinitionsFromJsonArray(BLOCK_DEFINITIONS as never[]));
+  // Asking is an input and printing an output, so they are in Detect and Do
+  // and take their colours, as "ask" and "say" do in Scratch (D 11).
+  restyle('text_prompt_ext', 'detect_blocks');
+  restyle('text_print', 'do_blocks');
+  askAndWait();
+}
+
+/** Give one of Blockly's own blocks another style. */
+function restyle(type: string, style: string): void {
+  const definition = Blockly.Blocks[type] as { init(this: Blockly.Block): void };
+  const init = definition.init;
+  definition.init = function (this: Blockly.Block) {
+    init.call(this);
+    this.setStyle(style);
+  };
+}
+
+type PromptBlock = Blockly.Block & { updateType_(type: string): void };
+
+/**
+ * Word Blockly's "prompt for text with message" like Scratch's "ask and
+ * wait": "ask [question] and wait for [text]". The TYPE field and TEXT input
+ * keep their names, so saved projects and the generated Python are the same.
+ */
+function askAndWait(): void {
+  const definition = Blockly.Blocks['text_prompt_ext'] as { init(this: PromptBlock): void };
+  const init = definition.init;
+  definition.init = function (this: PromptBlock) {
+    init.call(this);
+    // Remove Blockly's dropdown and the "prompt for" and "with message"
+    // labels it adds round it.
+    const question = this.getInput('TEXT')!;
+    for (const field of question.fieldRow) field.dispose();
+    question.fieldRow.length = 0;
+    question.appendField(Blockly.Msg['PICO_ASK']);
+    const type = new Blockly.FieldDropdown([
+      [Blockly.Msg['PICO_ASK_TEXT'], 'TEXT'],
+      [Blockly.Msg['PICO_ASK_NUMBER'], 'NUMBER'],
+    ]);
+    type.setValidator((value) => {
+      this.updateType_(value);
+      return undefined;
+    });
+    this.appendDummyInput().appendField(Blockly.Msg['PICO_ASK_WAIT']).appendField(type, 'TYPE');
+    this.setInputsInline(true);
+    this.setTooltip(() => Blockly.Msg[this.getFieldValue('TYPE') === 'NUMBER' ? 'PICO_ASK_TOOLTIP_NUMBER' : 'PICO_ASK_TOOLTIP_TEXT']);
+  };
 }
 
 function registerExtensions(): void {
