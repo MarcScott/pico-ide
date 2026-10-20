@@ -129,9 +129,10 @@ test('AT 13: prepare, close the browser, and do the whole workflow without a net
     await expect(page.locator('.project-button')).toContainText('Offline Python');
     await expect(page.locator('.code-host .cm-content')).toContainText("print('edited offline')");
 
-    // The firmware guide offers the bundled UF2 file offline.
+    // Install MicroPython offers the bundled UF2 file offline.
     await page.getByRole('button', { name: 'More options' }).click();
-    await page.getByRole('menuitem', { name: 'MicroPython firmware guide' }).click();
+    await page.getByRole('menuitem', { name: 'Install MicroPython' }).click();
+    await page.getByText('Install it by hand instead').click();
     await expect(page.getByRole('link', { name: /Save MicroPython 1\.29\.0 for Raspberry Pi Pico/ })).toBeVisible();
     const fw = await page.evaluate(async () => (await fetch('firmware/RPI_PICO-20260824-v1.29.0.uf2')).status);
     expect(fw).toBe(200);

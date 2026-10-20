@@ -14,6 +14,10 @@ generator, block validation, the library catalogue and install planning, distrib
 a simulated board (split chunks, raw-paste flow control, UTF-8 boundaries, interrupts, a lost
 device).
 
+`tests/unit/firmware.test.ts` reads every bundled UF2 and installs it on a simulated boot ROM:
+the right sectors are written, the flash after the firmware (where the Pico keeps its files) is
+untouched, a sector that reads back wrong is reported, and so is a Pico unplugged part way through.
+
 ## Hardware tests (a Pico on USB)
 
 ```bash
@@ -51,6 +55,23 @@ Pico's own `main.py` and `hello.py` are copied to `tests/.board-backup` and the 
 The copies stay on disk if a run is interrupted or the Pico drops off USB (the startup test calls
 `machine.reset()`), and the next run puts them back before anything else (`global-setup.ts`).
 
+### Installing MicroPython (needs PICO_FLASH=1)
+
+```bash
+PICO_PORT=/dev/cu.usbmodem11401 PICO_FLASH=1 npx playwright test tests/e2e/firmware.spec.ts
+```
+
+This reinstalls MicroPython on the test Pico (the same version it has), so it only runs when asked.
+From a connected Pico it chooses **Install MicroPython**, which restarts the Pico into the boot ROM
+and installs the firmware, then does it again to check that the second time needs no chooser.
+`tests/e2e/usb-bridge.ts` stands in for `navigator.usb` and forwards transfers to the boot ROM
+through Node's `usb` package, as the serial bridge does for serial. The Pico's own files are
+checked by hash before and after.
+
+`npx tsx tests/scripts/picoboot-probe.ts` restarts a connected Pico into the boot ROM, reads its
+flash back and compares it with the bundled UF2 without writing anything, then restarts it. It is
+also the quickest way to get a Pico out of BOOTSEL mode after an interrupted test.
+
 ## Manual checks still needed
 
 | Check | Why it cannot be automated here |
@@ -59,6 +80,8 @@ The copies stay on disk if a run is interrupted or the Pico drops off USB (the s
 | Permission denied by policy on a managed browser (AT 01, DEP 04) | Needs a managed profile |
 | Physical behaviour of each Core component (QUAL 02) | Needs the parts wired up and a person watching |
 | OLED display blocks on a real SSD1306, 128 × 64 and 128 × 32 (QUAL 02) | Needs a display wired up and a person looking at it |
+| Installing MicroPython on Windows, on a Pico 2, and from a Pico held in BOOTSEL (D 09) | Tested on macOS with an original Pico that was already connected |
+| Saving MicroPython onto the BOOTSEL drive (D 09 fallback) | The browser's save dialog is outside the page |
 | Power cycle by unplugging (AT 08, AT 09) | Tests use `machine.reset()` and closing the port instead |
 | Screen reader pass (AT 12, UX 03) | Needs VoiceOver/NVDA and a person |
 | Child usability evaluation (AT 17) | Needs representative children |

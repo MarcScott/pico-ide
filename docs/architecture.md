@@ -10,6 +10,7 @@ src/
   transport/   serial channel (Web Serial), MicroPython raw REPL protocol, connection manager
   board/       board identification, pin profiles, verified filesystem operations
   packages/    catalogue, recipe extraction, install planning, .mpy checks
+  firmware/    UF2 reading and the boot ROM's PICOBOOT protocol (WebUSB)
   project/     project model, local storage (IndexedDB), zip export/import, starters
   blocks/      block definitions, pin field, components, toolbox, validation, generator
   editor/      CodeMirror setup and MicroPython completions
@@ -36,6 +37,24 @@ libraries/     reviewed library recipes and the pinned firmware list
 - Board helper code is wrapped in a function before it is sent, so it never adds names to the
   user's Python session, and replies are marked with `\x1e` so they can be separated from anything
   else a program prints.
+
+## Installing MicroPython
+
+- `parseUf2` (`firmware/uf2.ts`) takes the UF2 blocks for the Pico's chip and groups them into
+  whole 4 KB flash sectors. Blocks for other families are skipped, such as the extra block at the
+  start of RP2350 files that works around erratum RP2350-E10 for drag-and-drop installs.
+- `Picoboot` (`firmware/picoboot.ts`) claims the boot ROM's vendor interface over WebUSB and sends
+  PICOBOOT commands: exclusive access (which also ejects the BOOTSEL drive), exit XIP, then for each
+  sector erase and write, then reads every sector back and compares it, then reboots. This is what
+  picotool does. Only sectors the firmware covers are touched; MicroPython keeps its filesystem
+  after the firmware in flash, so files on the Pico survive.
+- `app/firmware.ts` holds the steps around it. A connected Pico is restarted into the boot ROM by
+  `ConnectionManager.enterBootloader()`, which starts a one-shot timer that calls
+  `machine.bootloader()` and then closes the port. The boot ROM device is found with
+  `navigator.usb.getDevices()` if this site may already use it, otherwise the user picks it in the
+  chooser, which needs a click. After the reboot the IDE connects again to the serial port it was
+  allowed to use before, if there is one. The bundled UF2 is checked against its pinned SHA-256
+  before it is written.
 
 ## Running a program
 

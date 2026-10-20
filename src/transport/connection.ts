@@ -353,6 +353,22 @@ export class ConnectionManager {
     });
     return { acknowledged: true };
   }
+
+  /**
+   * Restart the board in its USB boot ROM (as if BOOTSEL were held) so new
+   * firmware can be installed, and close the connection. The restart is
+   * delayed slightly so the command finishes and the port closes cleanly.
+   */
+  async enterBootloader(): Promise<void> {
+    if (this.state.value === 'running') {
+      const stopped = await this.stop();
+      if (!stopped.acknowledged) throw new TransportError('program-wont-stop', 'The program did not stop');
+    }
+    await this.exclusive('op.bootloader', (ctx) =>
+      execQuiet(ctx.repl, 'import machine\nmachine.Timer(period=300, mode=machine.Timer.ONE_SHOT, callback=lambda t: machine.bootloader())'),
+    );
+    await this.disconnect();
+  }
 }
 
 export function toTransportError(err: unknown): TransportError {

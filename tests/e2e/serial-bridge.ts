@@ -30,6 +30,11 @@ export async function installSerialBridge(context: BrowserContext, path: string)
 
   await context.exposeBinding('__picoSerial', async ({ page: p }, op: string, arg?: string) => {
     page = p;
+    if (op === 'present') {
+      // macOS lists /dev/tty.* for the /dev/cu.* device the tests open.
+      const names = new Set([path, path.replace('/dev/cu.', '/dev/tty.')]);
+      return (await SerialPort.list()).some((x) => names.has(x.path));
+    }
     if (op === 'open') {
       if (port?.isOpen) throw new Error('Failed to open serial port.');
       port = await new Promise<SerialPort>((resolve, reject) => {
@@ -110,7 +115,6 @@ export async function installSerialBridge(context: BrowserContext, path: string)
         await (window as unknown as { __picoSerial(op: string): Promise<boolean> }).__picoSerial('close');
       }
     }
-    void call;
     const port = new FakePort();
     let granted = false;
     const serial = {
@@ -123,7 +127,8 @@ export async function installSerialBridge(context: BrowserContext, path: string)
         return port;
       },
       async getPorts() {
-        return granted ? [port] : [];
+        // Like Chrome, only ports that are plugged in are listed.
+        return granted && (await call('present')) ? [port] : [];
       },
       addEventListener(type: string, fn: Listener) {
         (listeners[type] ??= []).push(fn);

@@ -30,7 +30,7 @@ The product decisions recorded at the end establish the agreed scope. Detailed b
 | Libraries | An expandable curated catalogue with picozero and additional tested packages, including PyPI distributions. Bundle the initial supported library set for offline use. |
 | Distribution | Hosted first. School hosting and an independent local distribution follow later; both retain the no account and no installation requirements for learners. |
 | Language | English first, with translation resources from the outset. Design UX and blocks for future right to left support; do not require it in the first release or apply it to Python source. |
-| Firmware | Guided installation and recovery using the correct UF2 firmware. Automatic browser flashing is Later. |
+| Firmware | Installation and recovery using the correct UF2 firmware. The IDE installs it from the browser over WebUSB, restarting a Pico that already runs MicroPython into BOOTSEL mode itself; saving the UF2 to the BOOTSEL drive, and copying it there by hand, remain as fallbacks. |
 | Other exclusions | Circuit simulation, breakpoints and step debugging, collaboration, classroom management, C/C++, arbitrary desktop Python packages, and automatic conversion of arbitrary Python into blocks. |
 
 Web Serial provides browser access to serial devices and requires the user to choose a port when granting access. Browser feature detection and permission handling are therefore part of the connection workflow. [Chrome Web Serial documentation](https://developer.chrome.com/docs/capabilities/serial)
@@ -275,7 +275,7 @@ All first release Must requirements need verification. These scenarios establish
 | D 06 Libraries | Curated PyPI support, with a design that can expand later. Select at least one package beyond picozero. | Agreed |
 | D 07 Storage and access | Local autosave and project export. No accounts of any kind, no registration, and no login. | Hard requirement |
 | D 08 Offline support | Full core use without internet access is essential, including USB programming and locally available libraries. | Hard requirement |
-| D 09 Firmware | Guided UF2 installation; automatic flashing later. | Agreed |
+| D 09 Firmware | Install the UF2 from the browser over WebUSB, with the drive and by-hand routes as fallbacks (changed from "automatic flashing later", 2026-10-20). | Agreed |
 | D 10 Distribution | Hosted first, then school hosting and independent local use. Learners must not need installation privileges. | Agreed |
 
 ## Remaining implementation choices

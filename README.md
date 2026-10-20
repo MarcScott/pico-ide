@@ -20,8 +20,8 @@ this downloads the pinned libraries and MicroPython firmware and checks their ha
 internet connection; after that it uses the copies in `libraries/cache`.
 
 Open it in Google Chrome or Microsoft Edge, plug in a Pico running MicroPython, choose **Connect**
-and pick the Pico, then **Run**. A Pico without MicroPython: **More options → MicroPython firmware
-guide**.
+and pick the Pico, then **Run**. To put MicroPython on a new Pico, or update it: **More options →
+Install MicroPython**. The IDE installs it over WebUSB.
 
 ## Building for hosting
 

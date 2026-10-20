@@ -771,6 +771,15 @@ legend {
   background: var(--panel-2);
 }
 
+.dialog-body > details,
+.dialog-body > .btn {
+  margin-block-start: 0.75rem;
+}
+
+.dialog-body > details + details {
+  margin-block-start: 0.4rem;
+}
+
 .dialog-body .dialog-actions {
   margin-inline: -1.1rem;
   margin-block-end: -1rem;
