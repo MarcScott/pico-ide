@@ -26,7 +26,7 @@ driving the real IDE against the Pico). See `testing.md`.
 | D 06 Curated PyPI, one more package | Done | micropython-ssd1306 chosen |
 | D 07 No accounts | Done | No auth code anywhere |
 | D 08 Offline | Done | E offline.spec |
-| D 09 Guided UF2, automatic flashing later | Done | Firmware guide with bundled UF2 for Pico/Pico W |
+| D 09 Install firmware from the browser | Done | **Install MicroPython** writes the bundled UF2 (all four boards) through the boot ROM's PICOBOOT interface over WebUSB, checks every sector by reading it back, restarts the Pico and connects again. A connected Pico is restarted into BOOTSEL mode with `machine.bootloader()`, so no button is needed. Only the sectors the firmware covers are written, so files on the Pico are kept. Fallbacks: save the UF2 straight onto the BOOTSEL drive, or copy it by hand. U firmware (simulated boot ROM); E firmware.spec (`PICO_FLASH=1`): two installs on a real Pico, files unchanged. Not yet tried: Windows, a Pico 2, the drive fallback in real Chrome. |
 | D 10 Hosted first | Done (build) | `deployment.md`; not yet deployed |
 
 ## Offline and deployment

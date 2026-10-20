@@ -22,14 +22,14 @@
       "file": "RPI_PICO2-20260824-v1.29.0.uf2",
       "url": "https://micropython.org/resources/firmware/RPI_PICO2-20260824-v1.29.0.uf2",
       "sha256": "6bfc5d110f293870f60150468dfeec8aec5323b57415a0b9a86e6c334e876e93",
-      "bundled": false,
+      "bundled": true,
       "drive": "RP2350"
     },
     "pico2_w": {
       "file": "RPI_PICO2_W-20260824-v1.29.0.uf2",
       "url": "https://micropython.org/resources/firmware/RPI_PICO2_W-20260824-v1.29.0.uf2",
       "sha256": "c49c7ed93eb7eeaaa78436b17bd4329e5d4ccbaebc1e79503ad75e0a29c4530e",
-      "bundled": false,
+      "bundled": true,
       "drive": "RP2350"
     }
   }

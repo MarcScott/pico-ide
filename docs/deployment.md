@@ -74,7 +74,9 @@ suites need a Pico and Chrome, so run them locally before merging ([testing.md](
 | Managed Chrome/Edge | Policy `DefaultSerialGuardSetting` must not be 2 (block); or allow the IDE's origin with `SerialAskForUrls` | The IDE explains when serial access is blocked and cannot override policy. |
 | Pre-approved devices (optional) | `SerialAllowUsbDevicesForUrls` with Raspberry Pi vendor ID `0x2E8A` | Lets managed devices skip the chooser for the Pico. |
 | Storage | Site data must not be cleared on exit for offline use and autosave | Policies such as `ClearSiteDataOnExit`/`ClearBrowsingDataOnExitList` remove projects and the offline copy. |
-| Firmware install | Copying a `.uf2` file to the `RPI-RP2` drive | Some managed computers block removable drives; the firmware guide says so. |
+| Firmware install | WebUSB access to the Pico's boot ROM (USB `2E8A:0003` for RP2040, `2E8A:000F` for RP2350) | The user picks **RP2 Boot** in the browser's chooser the first time. Managed Chrome/Edge: `DefaultWebUsbGuardSetting` must not be 2 (block), or allow the IDE's origin with `WebUsbAskForUrls`; `WebUsbAllowDevicesForUrls` with those IDs skips the chooser. |
+| Firmware install on Windows | Original Pico and Pico W (RP2040) only | The RP2040 boot ROM does not tell Windows to use its built-in WinUSB driver, so WebUSB cannot open it without a driver (for example installed with Zadig). The IDE then offers to save the UF2 onto the `RPI-RP2` drive instead, which needs no driver. Pico 2 boards should not need a driver, because their boot ROM asks Windows for WinUSB. Neither has been tried on Windows yet. |
+| Firmware fallback | Saving or copying a `.uf2` file to the `RPI-RP2` or `RP2350` drive | Some managed computers block removable drives; the dialog says so. |
 | OS drivers | None on Windows 10+, macOS, Linux, ChromeOS | MicroPython uses the standard USB CDC class. On Linux the user may need to be in the `dialout` group. |
 | Install rights | None | No installer, extension, runtime or helper. Installing the site as an app is optional. |
 
@@ -86,7 +88,6 @@ The same `dist/` folder can be put on a school web server. Points to settle when
   `http://` origins (other than localhost) cannot use Web Serial or service workers.
 - Online-only catalogue entries need internet access to PyPI; for a closed network either bundle
   them (add `"bundled": true` to the recipe and rebuild) or distribute library packs.
-- Firmware for Pico 2 and Pico 2 W is currently linked to micropython.org; bundle it if needed.
 
 ## Independent local distribution (DEP 03, later)
 

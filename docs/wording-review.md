@@ -252,6 +252,10 @@ and tests, so they stay, and the messages around them now explain them:
   so that it can be found without knowing the word *firmware*. A plainer name such as “How to
   install MicroPython” is worth trying in AT 17; `lib.reject.firmware` and the end-to-end tests
   would need to follow.
+  *Update 2026-10-20:* when the IDE learned to install MicroPython itself, the item became
+  **Install MicroPython**, and the messages that name it (`conn.steps.firmware2`,
+  `conn.steps.wontStop2`, `lib.reject.firmware`, `help.connect.text`) were changed to match. The
+  new dialog text (`firmware.*`) is child-facing and has not been through this review.
 - Component names *Digital input*, *Digital output* and *PWM output*. They match the picozero
   classes shown in the Python preview; their help text now says what they are.
 - Dropdown labels *active*/*inactive* and *minimum*/*middle*/*maximum*. They match the Python the
@@ -288,7 +292,7 @@ full stop.
 
 ## For testing with children (AT 17)
 
-1. Can children find *Restart MicroPython* and the *MicroPython firmware guide* from the messages
+1. Can children find *Restart MicroPython* and *Install MicroPython* from the messages
    that name them? Both are in the More options menu, and the guide is also a dialog button.
 2. Do they read “the IDE” as the name of the app?
 3. Wiring: can a child wire the distance sensor (two resistors) and the RGB LED from the text and
