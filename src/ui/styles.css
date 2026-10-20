@@ -1322,6 +1322,36 @@ legend {
   color: #000;
 }
 
+/* The "Add an LED…" buttons in Detect and Do look like the IDE's own
+   buttons, white with a border and dark text, instead of Blockly's grey. */
+.blockly-host .blocklyFlyoutButton {
+  fill: var(--panel);
+  cursor: pointer;
+}
+
+.blockly-host .blocklyFlyoutButtonBackground {
+  stroke: var(--text-muted);
+  stroke-width: 1px;
+}
+
+.blockly-host .blocklyFlyoutButtonShadow {
+  fill: rgba(0, 0, 0, 0.15);
+}
+
+.blockly-host .blocklyFlyoutButton .blocklyText {
+  fill: var(--text);
+}
+
+.blockly-host .blocklyFlyoutButton:hover,
+.blockly-host .blocklyFlyoutButton:active {
+  fill: var(--info-bg);
+}
+
+.blockly-host .blocklyFlyoutButton:hover .blocklyFlyoutButtonBackground,
+.blockly-host .blocklyFlyoutButton:active .blocklyFlyoutButtonBackground {
+  stroke: var(--accent);
+}
+
 /* Toolbox categories (D 11): a Scratch-style circle in the category's
    colours, which src/blocks/categories.ts sets on each row. The three steps,
    Detect, Decide and Do, are larger and bold. */
