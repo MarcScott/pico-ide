@@ -469,6 +469,11 @@ export interface InjectOptions {
 export function injectWorkspace(container: HTMLElement, opts: InjectOptions): Blockly.WorkspaceSvg {
   registerRenderer();
   registerCategories();
+  // Roomier "Add an LED…" buttons with the IDE's corner radius; styles.css
+  // colours them like the IDE's own buttons.
+  Blockly.FlyoutButton.TEXT_MARGIN_X = 12;
+  Blockly.FlyoutButton.TEXT_MARGIN_Y = 8;
+  Blockly.FlyoutButton.BORDER_RADIUS = 8;
   const ws = Blockly.inject(container, {
     toolbox: buildToolbox(),
     theme: picoTheme(),
