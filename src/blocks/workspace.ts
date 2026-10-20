@@ -12,23 +12,42 @@
 
 import * as Blockly from 'blockly/core';
 import { COMPONENT_TYPES, defaultPin, displaySize, type ComponentType } from './components';
+import { RENDERER, registerRenderer } from './renderer';
 
 // ---------------------------------------------------------------- theme
 
-// Darker block colours so white block text meets contrast guidance (UX 03).
-const STYLES: Record<string, string> = {
-  logic: '#3a63a8',
-  loop: '#2e7d32',
-  math: '#4b4fb0',
-  text: '#1f7a6d',
-  list: '#6a3fa0',
-  variable: '#a83a6b',
-  variable_dynamic: '#a83a6b',
-  procedure: '#7b3fa0',
-  colour: '#a0522d',
-  detect: '#a64d00',
-  do: '#b0305c',
-  pico_program: '#4a3f9f',
+// Scratch's high-contrast colours: light blocks with black text (UX 03).
+// Each is [block, dropdown menu block, edge]. Values from scratch-gui's
+// src/lib/themes/high-contrast/index.js, named by Scratch category.
+type Colours = [primary: string, secondary: string, tertiary: string];
+const MOTION: Colours = ['#80B5FF', '#B3D2FF', '#3373CC'];
+const LOOKS: Colours = ['#CCB3FF', '#DDCCFF', '#774DCB'];
+const SOUND: Colours = ['#E19DE1', '#FFB3FF', '#BD42BD'];
+const EVENTS: Colours = ['#FFD966', '#FFECB3', '#CC9900'];
+const CONTROL: Colours = ['#FFBE4C', '#FFDA99', '#CF8B17'];
+const SENSING: Colours = ['#85C4E0', '#AED8EA', '#2E8EB8'];
+const OPERATORS: Colours = ['#7ECE7E', '#B5E3B5', '#389438'];
+const VARIABLES: Colours = ['#FFA54C', '#FFCC99', '#DB6E00'];
+const LISTS: Colours = ['#FF9966', '#FFCAB0', '#E64D00'];
+const MY_BLOCKS: Colours = ['#FF99AA', '#FFCCD5', '#FF3355'];
+const EXTENSION: Colours = ['#13ECAF', '#75F0CD', '#0B8E69'];
+
+const STYLES: Record<string, Colours> = {
+  logic: MOTION,
+  loop: CONTROL,
+  math: OPERATORS,
+  text: EXTENSION,
+  list: LISTS,
+  variable: VARIABLES,
+  variable_dynamic: VARIABLES,
+  procedure: MY_BLOCKS,
+  colour: SOUND,
+  detect: SENSING,
+  do: LOOKS,
+  // Hats are yellow as in Scratch: the start block is "when green flag
+  // clicked", and event hats are like "when key pressed".
+  pico_program: EVENTS,
+  event: EVENTS,
 };
 
 let theme: Blockly.Theme | null = null;
@@ -36,10 +55,10 @@ export function picoTheme(): Blockly.Theme {
   if (theme) return theme;
   const blockStyles: Record<string, Partial<Blockly.Theme.BlockStyle>> = {};
   const categoryStyles: Record<string, Blockly.Theme.CategoryStyle> = {};
-  for (const [name, colour] of Object.entries(STYLES)) {
+  for (const [name, [colourPrimary, colourSecondary, colourTertiary]] of Object.entries(STYLES)) {
     // Hats come from the start and event block definitions, not the style.
-    blockStyles[`${name}_blocks`] = { colourPrimary: colour };
-    categoryStyles[`${name}_category`] = { colour };
+    blockStyles[`${name}_blocks`] = { colourPrimary, colourSecondary, colourTertiary };
+    categoryStyles[`${name}_category`] = { colour: colourPrimary };
   }
   theme = Blockly.Theme.defineTheme('pico', {
     name: 'pico',
@@ -423,9 +442,12 @@ export interface InjectOptions {
 }
 
 export function injectWorkspace(container: HTMLElement, opts: InjectOptions): Blockly.WorkspaceSvg {
+  registerRenderer();
   const ws = Blockly.inject(container, {
     toolbox: buildToolbox(),
     theme: picoTheme(),
+    // Scratch-like shapes: round number slots, pointed true/false blocks.
+    renderer: RENDERER,
     rtl: opts.rtl,
     media: opts.media,
     sounds: false,
@@ -434,7 +456,8 @@ export function injectWorkspace(container: HTMLElement, opts: InjectOptions): Bl
     disable: true,
     collapse: true,
     maxInstances: { pico_start: 1 },
-    zoom: { controls: true, wheel: false, pinch: true, startScale: 0.9, maxScale: 2.5, minScale: 0.4, scaleSpeed: 1.15 },
+    // Zelos blocks are larger, so start a little further out.
+    zoom: { controls: true, wheel: false, pinch: true, startScale: 0.8, maxScale: 2.5, minScale: 0.4, scaleSpeed: 1.15 },
     move: { scrollbars: true, drag: true, wheel: true },
     grid: { spacing: 24, length: 2, colour: '#d8dce6', snap: false },
   });

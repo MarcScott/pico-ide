@@ -1308,6 +1308,11 @@ legend {
   stroke: var(--focus);
 }
 
+/* The selected category is filled with its light block colour. */
+.blockly-host .blocklyToolboxSelected .blocklyToolboxCategoryLabel {
+  color: #000;
+}
+
 @media (max-width: 900px) {
   .sidebar {
     inline-size: 15rem;

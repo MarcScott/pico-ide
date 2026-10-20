@@ -71,7 +71,7 @@ function eventHat(type: string, key: string, args: Json[]): Json {
     args0: args,
     message1: '%1',
     args1: [statements()],
-    style: 'detect_blocks',
+    style: 'event_blocks',
     tooltip: msg(`${key}_TOOLTIP`),
     extensions: ['pico_event_hat'],
   };
