@@ -106,26 +106,28 @@ MicroPython exposes a programmatic raw REPL and a raw paste mode with flow contr
 
 ## Blockly categories and editing
 
-Use a pinned, released version of the requested [Blockly project](https://github.com/RaspberryPiFoundation/blockly). Preserve familiar categories and standard block behaviour while adapting generated Python to MicroPython.
+Use a pinned, released version of the requested [Blockly project](https://github.com/RaspberryPiFoundation/blockly). Preserve standard block behaviour while adapting generated Python to MicroPython.
 
-| Category | Intended contents |
-| --- | --- |
-| Logic | Conditions, comparisons, Boolean values, and logical operators. |
-| Loops | Repeat, while, for, break, plus a clearly labelled repeat forever block. |
-| Math | Numbers and arithmetic supported by the target runtime. |
-| Text | Strings, joining, and console output. |
-| Lists | List creation, access, and manipulation. |
-| Variables | Create, read, and change variables. |
-| Functions | Define and call reusable functions, including return values. |
-| Colour | Colour values and RGB helpers, using a compatible Blockly extension where needed. This familiar category is a proposed addition if absent from the selected release. |
-| Detect | Configure and read input components and sensors; sensor event blocks where supported. |
-| Do | Configure and control output components such as LEDs, buzzers, servos, and motors. |
+Arrange the categories by the build-labs teaching model, **Detect → Decide → Do**. Detect holds inputs, Do holds outputs, and Decide holds the processing in between. Decide is the child-friendly word for process: choosing, repeating, remembering, and calculating. The familiar Blockly categories sit inside Decide as submenus. Functions sits outside the three steps, because a function can package blocks from any of them.
 
-Blockly documentation uses the familiar Logic, Loops, Math, Text, Lists, Variables, and Functions category names. [Blockly category documentation](https://docs.blockly.com/codelabs/css/categories/)
+| Category | Place | Intended contents |
+| --- | --- | --- |
+| Detect | Top level | Configure and read input components and sensors; sensor event blocks where supported; asking for typed input. |
+| Decide | Top level, open by default | Conditions, comparisons, Boolean values, and logical operators, shown when Decide is selected. Its submenus follow. |
+| Loops | In Decide | Repeat, while, for, break, plus a clearly labelled repeat forever block. |
+| Variables | In Decide | Create, read, and change variables. |
+| Math | In Decide | Numbers and arithmetic supported by the target runtime. |
+| Text | In Decide | Strings and joining. |
+| Lists | In Decide | List creation, access, and manipulation. |
+| Colour | In Decide | Colour values and RGB helpers, using a compatible Blockly extension where needed. This familiar category is a proposed addition if absent from the selected release. |
+| Do | Top level | Configure and control output components such as LEDs, buzzers, servos, and motors; console output. |
+| Functions | Top level, after Do | Define and call reusable functions, including return values. |
+
+Blockly documentation uses the familiar Logic, Loops, Math, Text, Lists, Variables, and Functions category names. All except Logic remain as named categories; Logic's blocks are in Decide itself. [Blockly category documentation](https://docs.blockly.com/codelabs/css/categories/)
 
 | ID | Priority | Requirement |
 | --- | --- | --- |
-| BLK 01 | Must | Use the category names above in English; translate their labels through stable category identifiers for other locales. Do not put sensor reading blocks under a competing Sensors or Inputs category, or output controls under Outputs. |
+| BLK 01 | Must | Use the category names and arrangement above in English: Detect, Decide, and Do at the top level in that order, then Functions. The three steps must read as one sequence even when Decide is open. Translate labels through stable category identifiers for other locales. Each block appears in one category only. Do not put sensor reading blocks under a competing Sensors or Inputs category, or output controls under Outputs. |
 | BLK 02 | Must | Provide normal Blockly editing features: drag and drop, zoom, pan, duplicate, delete, undo and redo, and comments. Save block positions, settings, and connections. |
 | BLK 03 | Must | Use typed connections for Boolean readings, numbers, text, and statement blocks. Provide understandable defaults, units, tooltips, and missing input warnings. |
 | BLK 04 | Must | Let users add and name a component from Detect or Do, select its pins, and reuse it through dropdowns. Generate initialization once per component before use. |
@@ -244,7 +246,7 @@ All first release Must requirements need verification. These scenarios establish
 | --- | --- |
 | AT 01 Connect | On each supported browser and OS combination, select a prepared Pico, show firmware information, and reach Ready. Denied permission or a busy port gives a useful recovery message. |
 | AT 02 Python | Create a program with a second imported project module, run it, read output, and navigate to the source of a deliberate error. |
-| AT 03 Blocks | Build a button controlled LED program using Detect, Do, Logic, and Loops. It behaves the same as its exported Python version. |
+| AT 03 Blocks | Build a button controlled LED program using Detect, Decide (including Loops), and Do. It behaves the same as its exported Python version. |
 | AT 04 Library | Install pinned picozero and one additional approved PyPI library onto a clean Pico, then run the documented example for each. No Python installation is required on the computer. |
 | AT 05 Invalid library | Reject a deliberately incompatible package before changing board files. A version conflict explains the choices. |
 | AT 06 Persistence | Save a block project, reload the browser, and export and import it into a fresh session. Blocks, components, code, and dependency versions are preserved. |
@@ -253,10 +255,10 @@ All first release Must requirements need verification. These scenarios establish
 | AT 09 Recovery | Unplug during a file or library transfer. Preserve the browser project, report incomplete work, reconnect, and repair without silently losing unrelated board files. |
 | AT 10 Stop | Interrupt a normal loop and recover the console. For code that refuses interruption, report the timeout and recovery options. Verify cleanup behaviour for generated output programs. |
 | AT 11 Validation | Reject invalid pins and component name conflicts, flag unconnected required inputs, and distinguish a missing sensor measurement from zero. |
-| AT 12 Usability | Complete the core workflow with a keyboard, check error announcements, and measure the proposed editor performance targets. |
+| AT 12 Usability | Complete the core workflow with a keyboard, including opening and closing Decide's submenus. Check error announcements and measure the proposed editor performance targets. |
 | AT 13 Offline | Prepare the hosted IDE for offline use, disable all network access, close and reopen the browser, and reconnect a Pico. Create and edit Python and blocks, install the bundled libraries onto a prepared Pico, run and stop a program, use the console and file manager, install a startup program, and export and import a project. No online request may be required for success. |
 | AT 14 No accounts or installation | In a fresh browser profile under a standard non administrator OS user, complete the hosted workflow and offline preparation without registration, login, an app installation, an extension, an extra runtime, or elevated privileges. Browser permission to select a serial device is allowed. |
-| AT 15 Translation readiness | Load a test locale from translation files only. Verify the interface and custom blocks, including Detect and Do, tooltips, and validation messages. Longer strings must remain usable; missing translations fall back to English. Project files and generated Python must remain unchanged. |
+| AT 15 Translation readiness | Load a test locale from translation files only. Verify the interface and custom blocks, including Detect, Decide, and Do, tooltips, and validation messages. Longer strings must remain usable; missing translations fall back to English. Project files and generated Python must remain unchanged. |
 | AT 16 Offline resilience | Interrupt an application or library update and reopen offline. The last complete version and projects remain usable. Simulate unavailable browser storage or missing offline assets and verify accurate status and recovery instructions. |
 | AT 17 Child usability | Evaluate the core workflow with representative children in the selected age range. Record where labels, help, and recovery steps need improvement before release. |
 | AT 18 Future RTL readiness | Review that locale direction, UI layout, and Blockly direction are configurable through shared mechanisms. Prove direction can be selected independently for UX and blocks while Python editing and preview stay left to right. Complete RTL translation and visual conformance are not first release criteria. |
@@ -277,6 +279,7 @@ All first release Must requirements need verification. These scenarios establish
 | D 08 Offline support | Full core use without internet access is essential, including USB programming and locally available libraries. | Hard requirement |
 | D 09 Firmware | Install the UF2 from the browser over WebUSB, with the drive and by-hand routes as fallbacks (changed from "automatic flashing later", 2026-10-20). | Agreed |
 | D 10 Distribution | Hosted first, then school hosting and independent local use. Learners must not need installation privileges. | Agreed |
+| D 11 Block categories | Arrange blocks by the build-labs Detect → Decide → Do model. Decide means process, so the familiar Blockly categories sit inside it; Functions sits outside because it packages blocks from any step (changed from a flat list of Blockly categories, 2026-10-20). | Agreed |
 
 ## Remaining implementation choices
 
