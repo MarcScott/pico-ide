@@ -5,7 +5,8 @@
  */
 
 // Interface acceptance checks: connection errors (AT 01), keyboard use
-// (AT 12), a test locale (AT 15) and independent directions (AT 18).
+// (AT 12), a test locale (AT 15), independent directions (AT 18) and the
+// Detect, Decide and Do toolbox (BLK 01).
 import { test, expect, type Page } from '@playwright/test';
 import { SerialPort } from 'serialport';
 import { installSerialBridge, type Bridge } from './serial-bridge';
@@ -96,9 +97,10 @@ test('AT 15: a test locale loads from translation files; programs do not change'
   await dialog.getByLabel('Show options for testing translations and layout').check();
   await dialog.getByRole('combobox', { name: 'Language', exact: true }).selectOption('en-XA');
   await dialog.getByRole('button').filter({ hasText: /Ðóñé|Done/ }).click();
-  // Interface and custom blocks are translated, including Detect and Do.
+  // Interface and custom blocks are translated, including Detect, Decide and Do.
   await expect(page.locator('header.toolbar')).toContainText('[Çóññéçţ');
   await expect(page.locator('.blocklyToolbox')).toContainText('[Ðéţéçţ');
+  await expect(page.locator('.blocklyToolbox')).toContainText('[Ðéçíðé');
   await expect(page.locator('.blocklyToolbox')).toContainText('[Ðó');
   await expect(page.locator('.blockly-host')).toContainText('[ŵĥéñ ţĥé þŕóĝŕáɱ šţáŕţš');
   // Longer text still fits: no horizontal scrolling of the toolbar.
@@ -116,6 +118,43 @@ test('AT 15: a test locale loads from translation files; programs do not change'
   await d2.getByRole('combobox').first().selectOption('en');
   await d2.getByRole('button', { name: 'Done' }).click();
   await expect(page.locator('header.toolbar')).toContainText('Connect');
+});
+
+test('BLK 01: blocks are arranged as Detect, Decide and Do, then Functions', async ({ page }) => {
+  await page.goto('/');
+  const toolbox = page.locator('.blocklyToolbox');
+  const flyout = page.locator('.blocklyFlyout').first();
+  // Blockly gives a category's row the category's id too.
+  const row = (id: string) => toolbox.locator(`.blocklyToolboxCategory#${id}`);
+  const item = (id: string) => toolbox.locator(`[role="treeitem"]#${id}`);
+  // Detect, Decide and Do in order, the familiar categories inside Decide,
+  // then Functions after a divider.
+  const order = await toolbox.evaluate((el) => [...el.querySelectorAll('[role="treeitem"]')].map((e) => e.id));
+  expect(order).toEqual(['detect', 'decide', 'loops', 'variables', 'math', 'text', 'lists', 'colour', 'do', 'functions']);
+  const inDecide = await toolbox.evaluate((el) => [...el.querySelectorAll('.categoryStep-decide [role="group"] [role="treeitem"]')].map((e) => e.id));
+  expect(inDecide).toEqual(['loops', 'variables', 'math', 'text', 'lists', 'colour']);
+  await expect(toolbox.locator('.blocklyTreeSeparator')).toHaveCount(1);
+  // Decide starts open and shows Logic's blocks itself.
+  await expect(toolbox.locator('.categoryStep-decide')).toHaveAttribute('aria-expanded', 'true');
+  await row('decide').click();
+  await expect(flyout).toContainText('else');
+  // Asking is in Detect and printing in Do.
+  await row('detect').click();
+  await expect(flyout).toContainText('On the computer');
+  await expect(flyout).toContainText('and wait for');
+  await row('do').click();
+  await expect(flyout).toContainText('print');
+  // From the keyboard: arrows move between categories and open and close Decide.
+  await page.keyboard.press('Escape');
+  await item('detect').focus();
+  await page.keyboard.press('ArrowDown');
+  await expect(item('decide')).toBeFocused();
+  await page.keyboard.press('ArrowLeft');
+  await expect(toolbox.locator('.categoryStep-decide')).toHaveAttribute('aria-expanded', 'false');
+  await page.keyboard.press('ArrowRight');
+  await expect(toolbox.locator('.categoryStep-decide')).toHaveAttribute('aria-expanded', 'true');
+  await page.keyboard.press('ArrowDown');
+  await expect(item('loops')).toBeFocused();
 });
 
 test('AT 18: interface and blocks directions are set independently; code stays left to right', async ({ page }) => {

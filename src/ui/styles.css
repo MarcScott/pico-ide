@@ -1322,6 +1322,64 @@ legend {
   color: #000;
 }
 
+/* Toolbox categories (D 11): a Scratch-style circle in the category's
+   colours, which src/blocks/categories.ts sets on each row. The three steps,
+   Detect, Decide and Do, are larger and bold. */
+.blockly-host .categoryDot {
+  display: inline-block;
+  inline-size: 14px;
+  block-size: 14px;
+  box-sizing: border-box;
+  margin-inline-end: 6px;
+  border: 1px solid var(--category-edge);
+  border-radius: 50%;
+  background: var(--category-colour);
+  vertical-align: middle;
+}
+
+.blockly-host .categoryStep > .blocklyToolboxCategory {
+  height: 32px;
+  line-height: 32px;
+}
+
+.blockly-host .categoryStep > .blocklyToolboxCategory .blocklyToolboxCategoryLabel {
+  font-weight: 700;
+}
+
+.blockly-host .categoryStep > .blocklyToolboxCategory .categoryDot {
+  position: relative;
+  z-index: 2;
+  inline-size: 20px;
+  block-size: 20px;
+}
+
+/* A line joins the three steps' circles, so they read as one sequence even
+   when Decide is open (BLK 01). The circles' centres are 26px in (Blockly's
+   16px expander icon plus half a circle) and 18px down. */
+.blockly-host .categoryStep {
+  position: relative;
+}
+
+.blockly-host .categoryStep::before {
+  content: '';
+  position: absolute;
+  z-index: 1;
+  inset-block: 0;
+  inset-inline-start: 25px;
+  inline-size: 2px;
+  background: var(--text-muted);
+  pointer-events: none;
+}
+
+.blockly-host .categoryStep-detect::before {
+  inset-block-start: 18px;
+}
+
+.blockly-host .categoryStep-do::before {
+  inset-block-end: auto;
+  block-size: 18px;
+}
+
 @media (max-width: 900px) {
   .sidebar {
     inline-size: 15rem;

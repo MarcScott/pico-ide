@@ -5,6 +5,13 @@ values shown to children are converted for picozero 0.6.1 (and, for the OLED dis
 micropython-ssd1306 0.3). Standard Blockly blocks (Logic, Loops, Math, Text, Lists, Variables,
 Functions, Colour) generate Blockly's Python, with the MicroPython fixes listed at the end.
 
+The toolbox follows Detect → Decide → Do (D 11). Decide shows Logic's blocks and holds Loops,
+Variables, Math, Text, Lists and Colour; Functions comes after Do. Blockly's "print" is in Do and
+its prompt block is in Detect, under "On the computer", and they take the Do and Detect colours.
+The prompt block reads like Scratch's: "ask *question* and wait for *text* / *a number*". Its
+field and input keep Blockly's names (`TYPE`, `TEXT`), so it saves and generates as before:
+Blockly's `text_prompt()` helper, which calls `input()`, wrapped in `float()` for a number.
+
 All generated programs share one layout: imports, component setup (once per component, before use),
 variables, helpers, functions, event handlers, then the "when the program starts" stack inside
 `try … finally`. The `finally` switches outputs off, waits 50 ms when PWM outputs are used (see

@@ -6,13 +6,16 @@
 
 // Blockly workspace: theme, toolbox, Detect and Do flyouts, injection.
 //
-// Categories keep Blockly's familiar names (BLK 01) and use stable
-// toolboxitemid values; labels come from translation resources. Detect holds
-// sensor readings and events, Do holds outputs. Delays live in Loops (BLK 08).
+// The toolbox follows the Detect → Decide → Do model (BLK 01, D 11). Detect
+// holds inputs, Do holds outputs, and Decide, which means process, holds
+// Logic's blocks with the familiar Blockly categories inside it. Functions
+// comes after the three steps. Categories use stable toolboxitemid values;
+// labels come from translation resources. Delays live in Loops (BLK 08).
 
 import * as Blockly from 'blockly/core';
 import { COMPONENT_TYPES, defaultPin, displaySize, type ComponentType } from './components';
 import { RENDERER, registerRenderer } from './renderer';
+import { registerCategories } from './categories';
 
 // ---------------------------------------------------------------- theme
 
@@ -20,7 +23,6 @@ import { RENDERER, registerRenderer } from './renderer';
 // Each is [block, dropdown menu block, edge]. Values from scratch-gui's
 // src/lib/themes/high-contrast/index.js, named by Scratch category.
 type Colours = [primary: string, secondary: string, tertiary: string];
-const MOTION: Colours = ['#80B5FF', '#B3D2FF', '#3373CC'];
 const LOOKS: Colours = ['#CCB3FF', '#DDCCFF', '#774DCB'];
 const SOUND: Colours = ['#E19DE1', '#FFB3FF', '#BD42BD'];
 const EVENTS: Colours = ['#FFD966', '#FFECB3', '#CC9900'];
@@ -33,7 +35,9 @@ const MY_BLOCKS: Colours = ['#FF99AA', '#FFCCD5', '#FF3355'];
 const EXTENSION: Colours = ['#13ECAF', '#75F0CD', '#0B8E69'];
 
 const STYLES: Record<string, Colours> = {
-  logic: MOTION,
+  // Decide's own blocks and Loops share Control, as "if" and "repeat" do in
+  // Scratch.
+  logic: CONTROL,
   loop: CONTROL,
   math: OPERATORS,
   text: EXTENSION,
@@ -98,95 +102,102 @@ export function buildToolbox(): Blockly.utils.toolbox.ToolboxDefinition {
   return {
     kind: 'categoryToolbox',
     contents: [
-      cat('logic', 'logic_category', [
-        b('controls_if'),
-        b('controls_if', { extraState: { hasElse: true } }),
-        b('logic_compare'),
-        b('logic_operation'),
-        b('logic_negate'),
-        b('logic_boolean'),
-        b('logic_ternary'),
-        b('logic_null'),
-      ]),
-      cat('loops', 'loop_category', [
-        b('pico_forever'),
-        b('controls_repeat_ext', { inputs: { TIMES: shadowNum(10) } }),
-        b('pico_wait', { inputs: { SECONDS: shadowNum(1) } }),
-        b('pico_wait_until'),
-        b('controls_whileUntil'),
-        b('controls_for', { inputs: { FROM: shadowNum(1), TO: shadowNum(10), BY: shadowNum(1) } }),
-        b('controls_forEach'),
-        b('controls_flow_statements'),
-      ]),
-      cat('math', 'math_category', [
-        b('math_number', { fields: { NUM: 0 } }),
-        b('math_arithmetic', { inputs: { A: shadowNum(1), B: shadowNum(1) } }),
-        b('math_single', { inputs: { NUM: shadowNum(9) } }),
-        b('math_trig', { inputs: { NUM: shadowNum(45) } }),
-        b('math_constant'),
-        b('math_number_property', { inputs: { NUMBER_TO_CHECK: shadowNum(0) } }),
-        b('math_round', { inputs: { NUM: shadowNum(3.1) } }),
-        b('math_on_list'),
-        b('math_modulo', { inputs: { DIVIDEND: shadowNum(64), DIVISOR: shadowNum(10) } }),
-        b('math_constrain', { inputs: { VALUE: shadowNum(50), LOW: shadowNum(1), HIGH: shadowNum(100) } }),
-        b('math_random_int', { inputs: { FROM: shadowNum(1), TO: shadowNum(100) } }),
-        b('math_random_float'),
-        b('math_atan2', { inputs: { X: shadowNum(1), Y: shadowNum(1) } }),
-      ]),
-      cat('text', 'text_category', [
-        b('text_print', { inputs: { TEXT: shadowText('Hello, Pico!') } }),
-        b('text'),
-        b('text_join'),
-        b('text_append', { inputs: { TEXT: shadowText('') } }),
-        b('text_length', { inputs: { VALUE: shadowText('abc') } }),
-        b('text_isEmpty', { inputs: { VALUE: shadowText('') } }),
-        b('text_indexOf', { inputs: { FIND: shadowText('a') } }),
-        b('text_charAt'),
-        b('text_getSubstring'),
-        b('text_changeCase', { inputs: { TEXT: shadowText('abc') } }),
-        b('text_trim', { inputs: { TEXT: shadowText('abc') } }),
-        b('text_count', { inputs: { SUB: shadowText('a'), TEXT: shadowText('banana') } }),
-        b('text_replace', { inputs: { FROM: shadowText('a'), TO: shadowText('o'), TEXT: shadowText('banana') } }),
-        b('text_reverse', { inputs: { TEXT: shadowText('abc') } }),
-        b('text_prompt_ext', { inputs: { TEXT: shadowText('What is your name?') } }),
-      ]),
-      cat('lists', 'list_category', [
-        b('lists_create_with', { extraState: { itemCount: 0 } }),
-        b('lists_create_with'),
-        b('lists_repeat', { inputs: { NUM: shadowNum(5) } }),
-        b('lists_length'),
-        b('lists_isEmpty'),
-        b('lists_indexOf'),
-        b('lists_getIndex'),
-        b('lists_setIndex'),
-        b('lists_getSublist'),
-        b('lists_split', { inputs: { DELIM: shadowText(',') } }),
-        b('lists_sort'),
-        b('lists_reverse'),
-      ]),
-      cat('variables', 'variable_category', undefined, 'VARIABLE'),
-      cat('functions', 'procedure_category', undefined, 'PROCEDURE'),
-      cat('colour', 'colour_category', [
-        b('colour_picker'),
-        b('colour_random'),
-        b('colour_rgb', { inputs: { RED: shadowNum(100), GREEN: shadowNum(50), BLUE: shadowNum(0) } }),
-        b('colour_blend', {
-          inputs: {
-            COLOUR1: { shadow: { type: 'colour_picker', fields: { COLOUR: '#ff0000' } } },
-            COLOUR2: { shadow: { type: 'colour_picker', fields: { COLOUR: '#3333ff' } } },
-            RATIO: shadowNum(0.5),
-          },
-        }),
-      ]),
       cat('detect', 'detect_category', undefined, 'PICO_DETECT'),
+      {
+        // Decide shows Logic's blocks itself, then the other categories. It
+        // starts open, so they are one click away.
+        ...cat('decide', 'logic_category', [
+          b('controls_if'),
+          b('controls_if', { extraState: { hasElse: true } }),
+          b('logic_compare'),
+          b('logic_operation'),
+          b('logic_negate'),
+          b('logic_boolean'),
+          b('logic_ternary'),
+          b('logic_null'),
+          cat('loops', 'loop_category', [
+            b('pico_forever'),
+            b('controls_repeat_ext', { inputs: { TIMES: shadowNum(10) } }),
+            b('pico_wait', { inputs: { SECONDS: shadowNum(1) } }),
+            b('pico_wait_until'),
+            b('controls_whileUntil'),
+            b('controls_for', { inputs: { FROM: shadowNum(1), TO: shadowNum(10), BY: shadowNum(1) } }),
+            b('controls_forEach'),
+            b('controls_flow_statements'),
+          ]),
+          cat('variables', 'variable_category', undefined, 'VARIABLE'),
+          cat('math', 'math_category', [
+            b('math_number', { fields: { NUM: 0 } }),
+            b('math_arithmetic', { inputs: { A: shadowNum(1), B: shadowNum(1) } }),
+            b('math_single', { inputs: { NUM: shadowNum(9) } }),
+            b('math_trig', { inputs: { NUM: shadowNum(45) } }),
+            b('math_constant'),
+            b('math_number_property', { inputs: { NUMBER_TO_CHECK: shadowNum(0) } }),
+            b('math_round', { inputs: { NUM: shadowNum(3.1) } }),
+            b('math_on_list'),
+            b('math_modulo', { inputs: { DIVIDEND: shadowNum(64), DIVISOR: shadowNum(10) } }),
+            b('math_constrain', { inputs: { VALUE: shadowNum(50), LOW: shadowNum(1), HIGH: shadowNum(100) } }),
+            b('math_random_int', { inputs: { FROM: shadowNum(1), TO: shadowNum(100) } }),
+            b('math_random_float'),
+            b('math_atan2', { inputs: { X: shadowNum(1), Y: shadowNum(1) } }),
+          ]),
+          // Printing is in Do and asking is in Detect: each block is in one
+          // category only.
+          cat('text', 'text_category', [
+            b('text'),
+            b('text_join'),
+            b('text_append', { inputs: { TEXT: shadowText('') } }),
+            b('text_length', { inputs: { VALUE: shadowText('abc') } }),
+            b('text_isEmpty', { inputs: { VALUE: shadowText('') } }),
+            b('text_indexOf', { inputs: { FIND: shadowText('a') } }),
+            b('text_charAt'),
+            b('text_getSubstring'),
+            b('text_changeCase', { inputs: { TEXT: shadowText('abc') } }),
+            b('text_trim', { inputs: { TEXT: shadowText('abc') } }),
+            b('text_count', { inputs: { SUB: shadowText('a'), TEXT: shadowText('banana') } }),
+            b('text_replace', { inputs: { FROM: shadowText('a'), TO: shadowText('o'), TEXT: shadowText('banana') } }),
+            b('text_reverse', { inputs: { TEXT: shadowText('abc') } }),
+          ]),
+          cat('lists', 'list_category', [
+            b('lists_create_with', { extraState: { itemCount: 0 } }),
+            b('lists_create_with'),
+            b('lists_repeat', { inputs: { NUM: shadowNum(5) } }),
+            b('lists_length'),
+            b('lists_isEmpty'),
+            b('lists_indexOf'),
+            b('lists_getIndex'),
+            b('lists_setIndex'),
+            b('lists_getSublist'),
+            b('lists_split', { inputs: { DELIM: shadowText(',') } }),
+            b('lists_sort'),
+            b('lists_reverse'),
+          ]),
+          cat('colour', 'colour_category', [
+            b('colour_picker'),
+            b('colour_random'),
+            b('colour_rgb', { inputs: { RED: shadowNum(100), GREEN: shadowNum(50), BLUE: shadowNum(0) } }),
+            b('colour_blend', {
+              inputs: {
+                COLOUR1: { shadow: { type: 'colour_picker', fields: { COLOUR: '#ff0000' } } },
+                COLOUR2: { shadow: { type: 'colour_picker', fields: { COLOUR: '#3333ff' } } },
+                RATIO: shadowNum(0.5),
+              },
+            }),
+          ]),
+        ]),
+        expanded: true,
+      },
       cat('do', 'do_category', undefined, 'PICO_DO'),
+      // Functions package blocks from any step, so they come after all three.
+      { kind: 'sep' },
+      cat('functions', 'procedure_category', undefined, 'PROCEDURE'),
     ],
   } as Blockly.utils.toolbox.ToolboxDefinition;
 }
 
 // ---------------------------------------------------------------- Detect / Do flyouts
 
-type FlyoutItem = Record<string, unknown>;
+export type FlyoutItem = Record<string, unknown>;
 
 const blockItem = (type: string, componentId?: string, extra: Record<string, unknown> = {}): FlyoutItem => ({
   kind: 'block',
@@ -271,7 +282,7 @@ const USE_BLOCKS: Record<string, (id: string, setup?: Blockly.Block) => FlyoutIt
   },
 };
 
-function setupBlocks(ws: Blockly.WorkspaceSvg): Map<string, Blockly.Block> {
+function setupBlocks(ws: Blockly.Workspace): Map<string, Blockly.Block> {
   const out = new Map<string, Blockly.Block>();
   for (const b of ws.getTopBlocks(false)) {
     const id = b.getField('COMPONENT') && COMPONENT_TYPES.some((c) => c.setupBlock === b.type) ? b.getFieldValue('COMPONENT') : null;
@@ -280,7 +291,7 @@ function setupBlocks(ws: Blockly.WorkspaceSvg): Map<string, Blockly.Block> {
   return out;
 }
 
-function componentSection(ws: Blockly.WorkspaceSvg, type: ComponentType, setups: Map<string, Blockly.Block>): FlyoutItem[] {
+function componentSection(ws: Blockly.Workspace, type: ComponentType, setups: Map<string, Blockly.Block>): FlyoutItem[] {
   const vars = ws.getVariableMap().getVariablesOfType(type.varType);
   if (!vars.length) return [];
   vars.sort((a, b) => a.getName().localeCompare(b.getName()));
@@ -299,28 +310,42 @@ function componentSection(ws: Blockly.WorkspaceSvg, type: ComponentType, setups:
 
 export type AddComponentHandler = (typeId: string) => void;
 
+/**
+ * What the Detect or Do category shows: the Pico's own parts, typing in or
+ * printing to the console on the computer, then buttons to add components
+ * and the blocks for each component added.
+ */
+export function flyoutContents(workspace: Blockly.Workspace, category: 'detect' | 'do'): FlyoutItem[] {
+  const setups = setupBlocks(workspace);
+  const items: FlyoutItem[] = [{ kind: 'label', text: Blockly.Msg['PICO_LABEL_ONBOARD'] }];
+  if (category === 'detect') {
+    items.push(
+      blockItem('pico_chip_temp'),
+      { kind: 'label', text: Blockly.Msg['PICO_LABEL_COMPUTER'] },
+      blockItem('text_prompt_ext', undefined, { inputs: { TEXT: shadowText('What is your name?') } }),
+    );
+  } else {
+    items.push(
+      blockItem('pico_onboard_led', undefined, { fields: { STATE: 'on' } }),
+      blockItem('pico_onboard_led_toggle'),
+      blockItem('pico_onboard_led_blink', undefined, { inputs: { TIMES: shadowNum(3), ON: shadowNum(0.5), OFF: shadowNum(0.5) } }),
+      blockItem('pico_onboard_led_is_on'),
+      { kind: 'label', text: Blockly.Msg['PICO_LABEL_COMPUTER'] },
+      blockItem('text_print', undefined, { inputs: { TEXT: shadowText('Hello, Pico!') } }),
+    );
+  }
+  items.push({ kind: 'sep', gap: 24 });
+  const types = COMPONENT_TYPES.filter((c) => c.category === category);
+  for (const type of types) {
+    items.push({ kind: 'button', text: Blockly.Msg[`PICO_ADD_${type.id.toUpperCase()}`] ?? type.id, callbackkey: `PICO_ADD_${type.id}` });
+  }
+  for (const type of types) items.push(...componentSection(workspace, type, setups));
+  return items;
+}
+
 export function registerFlyouts(ws: Blockly.WorkspaceSvg, onAdd: AddComponentHandler): void {
-  const flyout = (category: 'detect' | 'do') => (workspace: Blockly.WorkspaceSvg) => {
-    const setups = setupBlocks(workspace);
-    const items: FlyoutItem[] = [{ kind: 'label', text: Blockly.Msg['PICO_LABEL_ONBOARD'] }];
-    if (category === 'detect') {
-      items.push(blockItem('pico_chip_temp'));
-    } else {
-      items.push(
-        blockItem('pico_onboard_led', undefined, { fields: { STATE: 'on' } }),
-        blockItem('pico_onboard_led_toggle'),
-        blockItem('pico_onboard_led_blink', undefined, { inputs: { TIMES: shadowNum(3), ON: shadowNum(0.5), OFF: shadowNum(0.5) } }),
-        blockItem('pico_onboard_led_is_on'),
-      );
-    }
-    items.push({ kind: 'sep', gap: 24 });
-    const types = COMPONENT_TYPES.filter((c) => c.category === category);
-    for (const type of types) {
-      items.push({ kind: 'button', text: Blockly.Msg[`PICO_ADD_${type.id.toUpperCase()}`] ?? type.id, callbackkey: `PICO_ADD_${type.id}` });
-    }
-    for (const type of types) items.push(...componentSection(workspace, type, setups));
-    return items as unknown as Blockly.utils.toolbox.FlyoutItemInfoArray;
-  };
+  const flyout = (category: 'detect' | 'do') => (workspace: Blockly.WorkspaceSvg) =>
+    flyoutContents(workspace, category) as unknown as Blockly.utils.toolbox.FlyoutItemInfoArray;
   ws.registerToolboxCategoryCallback('PICO_DETECT', flyout('detect'));
   ws.registerToolboxCategoryCallback('PICO_DO', flyout('do'));
   for (const type of COMPONENT_TYPES) {
@@ -443,6 +468,7 @@ export interface InjectOptions {
 
 export function injectWorkspace(container: HTMLElement, opts: InjectOptions): Blockly.WorkspaceSvg {
   registerRenderer();
+  registerCategories();
   const ws = Blockly.inject(container, {
     toolbox: buildToolbox(),
     theme: picoTheme(),
