@@ -104,8 +104,8 @@ driving the real IDE against the Pico). See `testing.md`.
 | ID | Status | Evidence |
 | --- | --- | --- |
 | MODE 01 | Done | Blocks are authoritative; preview read-only. |
-| MODE 02 | Done | *Create Python copy* (E AT 07). |
-| MODE 03 | Done | Python projects with several modules; the original blocks project reopens unchanged (E AT 07). |
+| MODE 02 | Done | *Create Python copy* (E AT 07). Once a copy exists the button opens it instead of making another; if the blocks have changed since, it asks whether to open the copy or make a new one (E modes.spec). |
+| MODE 03 | Done | Python projects with several modules; the original blocks project reopens unchanged (E AT 07). The header shows *Blocks* and *Python* for a blocks project and its copy, to move between them in one click; a new copy never replaces an old one (E modes.spec). |
 | MODE 04 | Done | Export includes the generated `main.py`; installs run without the browser (E AT 08). |
 
 ## Libraries

@@ -284,6 +284,38 @@ a {
   background: #e8f4fa;
 }
 
+/* A Blocks project and its Python copy: the open one is coloured, the other is a button. */
+.mode-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.15rem;
+  padding: 0.15rem;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--panel-2);
+}
+
+.mode-other {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.15rem 0.55rem;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  background: none;
+  color: var(--text-muted);
+  font: inherit;
+  font-size: 0.85rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.mode-other:hover {
+  color: var(--text);
+  background: var(--panel);
+  border-color: var(--border-strong);
+}
+
 .conn-status {
   display: inline-flex;
   align-items: center;

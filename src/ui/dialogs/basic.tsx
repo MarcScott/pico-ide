@@ -37,6 +37,31 @@ export function confirm(opts: {
   ));
 }
 
+/** Ask which of several things to do. Resolves to the chosen value, or null when cancelled. */
+export function choose<T extends string>(opts: {
+  title: string;
+  message: ComponentChildren;
+  options: { value: T; label: string; primary?: boolean }[];
+}): Promise<T | null> {
+  return showDialog<T | null>((close) => (
+    <Dialog
+      title={opts.title}
+      role="alertdialog"
+      onClose={() => close(null)}
+      actions={
+        <>
+          <Button label={t('common.cancel')} onClick={() => close(null)} />
+          {opts.options.map((o) => (
+            <Button key={o.value} variant={o.primary ? 'primary' : 'plain'} label={o.label} onClick={() => close(o.value)} />
+          ))}
+        </>
+      }
+    >
+      <div class="dialog-message">{opts.message}</div>
+    </Dialog>
+  ));
+}
+
 export function alertDialog(opts: { title: string; message: ComponentChildren; kind?: 'info' | 'warning' | 'error' | 'success' }): Promise<void> {
   return showDialog<void>((close) => (
     <Dialog
