@@ -41,7 +41,7 @@ export function confirm(opts: {
 export function choose<T extends string>(opts: {
   title: string;
   message: ComponentChildren;
-  options: { value: T; label: string; primary?: boolean }[];
+  options: { value: T; label: string; variant?: 'primary' | 'danger' }[];
 }): Promise<T | null> {
   return showDialog<T | null>((close) => (
     <Dialog
@@ -52,7 +52,7 @@ export function choose<T extends string>(opts: {
         <>
           <Button label={t('common.cancel')} onClick={() => close(null)} />
           {opts.options.map((o) => (
-            <Button key={o.value} variant={o.primary ? 'primary' : 'plain'} label={o.label} onClick={() => close(o.value)} />
+            <Button key={o.value} variant={o.variant ?? 'plain'} label={o.label} onClick={() => close(o.value)} />
           ))}
         </>
       }
