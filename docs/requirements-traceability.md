@@ -94,7 +94,7 @@ driving the real IDE against the Pico). See `testing.md`.
 | --- | --- | --- |
 | DEV 01 | Done | `block-reference.md`. |
 | DEV 02 | Done | Distance gives `None` (not 0) with a *got a reading* block; verified on hardware with nothing attached (H). External temperature blocks are Extended. |
-| DEV 03 | Done | Board pin diagram with GP and physical numbers, wiring notes (resistors, 5 V echo divider, driver boards, servo power); "chip temperature" label. |
+| DEV 03 | Done | To-scale board diagram for each profile (chip, wireless module, BOOTSEL, LED) with GP and physical numbers and colour-coded pin labels; a Pinout guide in the toolbar marks the project's pins (E DEV 03); wiring notes (resistors, 5 V echo divider, driver boards, servo power); "chip temperature" label. |
 | DEV 04 | Done | `picozero-coverage.md`; picozero pinned; block set versioned. |
 | Core coverage | Done† | All Core blocks run on the Pico (H component cases); physical behaviour with real parts still to check (`compatibility-matrix.md`). |
 | Extended coverage | Later | Motion/touch sensors, external temperature, motors, robot, stepper. |
@@ -127,7 +127,7 @@ driving the real IDE against the Pico). See `testing.md`.
 
 | ID | Status | Evidence / notes |
 | --- | --- | --- |
-| UX 01 | Done | Persistent toolbar: Connect, Run, Stop, Export, mode; panels for files, Pico, libraries, components; console. |
+| UX 01 | Done | Persistent toolbar: Connect, Run, Stop, Pinout, Export, mode; panels for files, Pico, libraries, components; console. |
 | UX 02 | Done | Every state has text and icon as well as colour; failures name the operation and a next step. |
 | UX 03 | Done† | Keyboard operation and visible focus (E AT 12); accessible names; contrast-checked block and UI colours; text size setting. Blockly 13's keyboard navigation and ARIA apply to the custom blocks. Needs a screen reader pass. |
 | UX 04 | Done | Starters: blink an LED, button and LED, dial (analogue sensor), print temperature, plus two Python starters; each lists hardware and libraries. |

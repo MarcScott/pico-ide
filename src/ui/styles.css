@@ -939,7 +939,7 @@ legend {
 
 .component-form {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(15rem, 22rem);
+  grid-template-columns: minmax(0, 1fr) auto;
   gap: 1rem;
 }
 
@@ -955,7 +955,7 @@ legend {
 
 .component-help {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(15rem, 22rem);
+  grid-template-columns: minmax(0, 1fr) auto;
   gap: 1rem;
 }
 
@@ -970,6 +970,86 @@ legend {
   margin: 0;
   --text: #171b24;
   --text-muted: #4d5566;
+}
+
+.pico-diagram svg {
+  display: block;
+  max-inline-size: 100%;
+  block-size: auto;
+  font-family: var(--sans);
+}
+
+.pinout {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 1.5rem;
+  align-items: start;
+}
+
+.pinout-notes p {
+  margin-block: 0 0.8rem;
+}
+
+.pinout-key {
+  list-style: none;
+  margin: 0 0 0.8rem;
+  padding: 0;
+}
+
+.pinout-key li {
+  display: flex;
+  align-items: baseline;
+  gap: 0.5rem;
+  margin-block: 0.35rem;
+}
+
+.pinout-swatch {
+  flex: none;
+  inline-size: 1.6rem;
+  block-size: 0.8rem;
+  border-radius: 0.2rem;
+  transform: translateY(0.1rem);
+}
+
+.pinout-swatch-gp {
+  background: #d5ecd8;
+  box-shadow: inset 0 0 0 1px #7fb98a;
+}
+
+.pinout-swatch-ground {
+  background: #1d1d1d;
+}
+
+.pinout-swatch-power {
+  background: #c62828;
+}
+
+.pinout-swatch-system {
+  background: #e4e1f0;
+  box-shadow: inset 0 0 0 1px #a9a3c9;
+}
+
+.pinout-swatch-yours {
+  background: var(--pin-selected);
+}
+
+.pinout-list table {
+  border-collapse: collapse;
+  margin-block-start: 0.5rem;
+  font-size: 0.9rem;
+}
+
+.pinout-list th,
+.pinout-list td {
+  padding: 0.2rem 0.8rem 0.2rem 0;
+  text-align: start;
+  border-block-end: 1px solid var(--border);
+}
+
+@media (max-width: 720px) {
+  .pinout {
+    grid-template-columns: 1fr;
+  }
 }
 
 .pin-summary {

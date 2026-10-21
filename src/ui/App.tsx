@@ -39,6 +39,7 @@ import { openAbout } from './dialogs/about';
 import { openHelp } from './dialogs/help';
 import { openResetData } from './dialogs/reset';
 import { openFirmwareGuide } from './dialogs/firmware';
+import { openPinout } from './dialogs/pinout';
 import { applyUpdate } from '../offline/client';
 
 export function App() {
@@ -176,6 +177,7 @@ function Toolbar() {
         <Button variant="danger" icon="stop" label={t('run.stop')} disabled={state !== 'running'} onClick={() => void stop()} aria-keyshortcuts="Shift+F5" />
       </div>
       <div class="toolbar-group">
+        <Button icon="pinout" label={t('pinout.button')} title={t('pinout.buttonHint')} onClick={() => void openPinout()} />
         <Button icon="download" label={t('project.exportShort')} disabled={!p} onClick={() => void exportCurrentProject()} aria-keyshortcuts="Control+Shift+S" />
         <Menu
           label={t('menu.more')}

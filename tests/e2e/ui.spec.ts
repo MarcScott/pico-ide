@@ -5,8 +5,8 @@
  */
 
 // Interface acceptance checks: connection errors (AT 01), keyboard use
-// (AT 12), a test locale (AT 15), independent directions (AT 18) and the
-// Detect, Decide and Do toolbox (BLK 01).
+// (AT 12), a test locale (AT 15), independent directions (AT 18), the
+// Detect, Decide and Do toolbox (BLK 01) and the pinout guide (DEV 03).
 import { test, expect, type Page } from '@playwright/test';
 import { SerialPort } from 'serialport';
 import { installSerialBridge, type Bridge } from './serial-bridge';
@@ -155,6 +155,34 @@ test('BLK 01: blocks are arranged as Detect, Decide and Do, then Functions', asy
   await expect(toolbox.locator('.categoryStep-decide')).toHaveAttribute('aria-expanded', 'true');
   await page.keyboard.press('ArrowDown');
   await expect(item('loops')).toBeFocused();
+});
+
+test('DEV 03: the pinout opens from the toolbar and shows the pins the project uses', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Add a component' }).click();
+  await page.getByRole('menuitem', { name: 'RGB LED', exact: true }).click();
+  let d = page.getByRole('dialog', { name: 'Add an RGB LED' });
+  await d.getByRole('textbox', { name: 'Name' }).fill('mood light');
+  await d.getByRole('button', { name: 'Add' }).click();
+  // Adding the next part shows the pins already used, with their roles, next to the new ones.
+  await page.getByRole('button', { name: 'Add a component' }).click();
+  await page.getByRole('menuitem', { name: 'Distance sensor', exact: true }).click();
+  d = page.getByRole('dialog', { name: 'Add a distance sensor' });
+  await expect(d.getByRole('img', { name: 'Pins for distance1' })).toContainText('mood light Red');
+  await expect(d.locator('.pin-summary')).toContainText(/distance1 Trigger: GP\d+, which is pin \d+ on the diagram/);
+  await d.getByRole('button', { name: 'Cancel' }).click();
+  // The pinout guide is one click away and marks the project's pins.
+  await page.locator('header.toolbar').getByRole('button', { name: 'Pinout' }).click();
+  d = page.getByRole('dialog', { name: 'Raspberry Pi Pico pinout' });
+  const board = d.getByRole('img', { name: 'Raspberry Pi Pico pinout' });
+  await expect(board).toContainText('VBUS');
+  await expect(board).toContainText('RP2040');
+  await expect(d.locator('.pin-summary')).toContainText(/mood light Blue: GP\d+, which is pin \d+ on the diagram/);
+  await d.getByText('All the pins as a list').click();
+  await expect(d.getByRole('row', { name: '31 GP26 ADC0, I2C1 SDA' })).toBeVisible();
+  await expect(d.getByRole('row', { name: '40 VBUS' })).toBeVisible();
+  await d.getByRole('button', { name: 'Close' }).last().click();
+  await expect(d).toHaveCount(0);
 });
 
 test('AT 18: interface and blocks directions are set independently; code stays left to right', async ({ page }) => {

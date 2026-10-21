@@ -150,7 +150,7 @@ function FirmwareDialog({ close }: { close: () => void }) {
               ) : (
                 <>
                   <p>{t('firmware.step.bootsel')}</p>
-                  <PicoDiagram bootsel title={t('firmware.diagram')} />
+                  <PicoDiagram bootsel board={board} title={t('firmware.diagram')} />
                   <p>{t('firmware.auto.choose')}</p>
                 </>
               )}
@@ -193,7 +193,7 @@ function FirmwareDialog({ close }: { close: () => void }) {
           <ol class="steps steps-large">
             <li>
               <p>{t('firmware.step.bootsel')}</p>
-              <PicoDiagram bootsel title={t('firmware.diagram')} />
+              <PicoDiagram bootsel board={board} title={t('firmware.diagram')} />
             </li>
             <li>
               <p>{t('firmware.drive.choose', { drive: fw?.drive ?? 'RPI-RP2' })}</p>
