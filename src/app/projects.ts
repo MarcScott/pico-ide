@@ -302,32 +302,52 @@ export function blocksSourceOf(p: Project): Project | undefined {
 
 /**
  * Open the Python copy of the open Blocks project, or make one if there is
- * none (MODE 02). When the blocks have changed since the copy was made, ask
- * whether to open it or make a new one. A new copy never replaces the old
- * one, so Python edits are kept (MODE 03).
+ * none (MODE 02). When the blocks have changed since the copy was made, the
+ * copy is updated to match them. If its code was changed too, ask first, as
+ * updating loses those changes (MODE 03).
  */
 export async function openPythonCopy(): Promise<void> {
   const p = project.value;
   const code = generated.value?.code;
   if (!p || p.mode !== 'blocks' || !code) return;
-  const copy = pythonCopyOf(p.id);
-  if (copy) {
-    const made = copy.origin?.fingerprint;
-    const changed = made !== undefined && made !== (await sha256Hex(code));
-    const choice = changed
-      ? await choose({
-          title: t('mode.changed.title'),
-          message: t('mode.changed.message', { name: copy.name }),
-          options: [
-            { value: 'new', label: t('mode.changed.new') },
-            { value: 'open', label: t('mode.changed.open'), primary: true },
-          ],
-        })
-      : 'open';
-    if (choice === 'open') return openProject(copy.id);
-    if (choice !== 'new') return;
-  }
-  await createPythonCopy(p, code);
+  const found = pythonCopyOf(p.id);
+  if (!found) return createPythonCopy(p, code);
+  await saveNow();
+  const copy = (await localStore.getProject(found.id)) ?? found;
+  const now = await sha256Hex(code);
+  const made = copy.origin?.fingerprint;
+  const main = copy.files.find((f) => f.path === 'main.py');
+  const current = main && copy.files.length === 1 ? await sha256Hex(main.content) : undefined;
+  // Unchanged blocks, or a copy that already has their code: open it as it is.
+  if (made === now || current === now) return openProject(copy.id);
+  // Copies made before fingerprints were kept might have been changed.
+  const edited = made === undefined || current !== made;
+  const choice = edited
+    ? await choose({
+        title: t('mode.update.title'),
+        message: t('mode.update.message', { name: copy.name }),
+        options: [
+          { value: 'open', label: t('mode.update.open') },
+          { value: 'update', label: t('mode.update.update'), variant: 'danger' },
+        ],
+      })
+    : 'update';
+  if (choice === 'open') return openProject(copy.id);
+  if (choice !== 'update') return;
+  const updated: Project = {
+    ...copy,
+    entry: 'main.py',
+    // Other files the user added stay. The blocks only make main.py.
+    files: [{ path: 'main.py', content: code }, ...copy.files.filter((f) => f.path !== 'main.py')],
+    dependencies: p.dependencies,
+    board: p.board,
+    origin: { kind: 'python-copy', sourceId: p.id, sourceName: p.name, createdAt: copy.origin?.createdAt ?? new Date().toISOString(), fingerprint: now },
+    updatedAt: new Date().toISOString(),
+  };
+  await localStore.putProject(updated);
+  await loadProjectList();
+  setOpenProject(updated);
+  consoleModel.notice(t('mode.copyUpdated', { name: copy.name }), 'info');
 }
 
 /** Make an editable Python copy of a Blocks project. The original stays unchanged. */

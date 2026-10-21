@@ -26,7 +26,7 @@ import { t, formatTime } from '../i18n';
 import { Button, Icon } from './kit';
 import { Menu } from './Menu';
 import { connect, disconnect, fingerprint, installStartup, restartRuntime, run, startupFiles, stop } from '../app/board';
-import { blocksSourceOf, exportAllProjects, exportCurrentProject, openProject, pythonCopyOf, saveNow } from '../app/projects';
+import { blocksSourceOf, exportAllProjects, exportCurrentProject, openProject, openPythonCopy, pythonCopyOf, saveNow } from '../app/projects';
 import type { Project } from '../project/model';
 import { Sidebar } from './Sidebar';
 import { ConsolePanel } from './ConsolePanel';
@@ -200,7 +200,8 @@ function Toolbar() {
 
 /**
  * The open project's mode. A Blocks project and its Python copy show both
- * modes, so one click moves between them (MODE 02, MODE 03).
+ * modes, so one click moves between them (MODE 02, MODE 03). Going to Python
+ * updates the copy if the blocks have changed, as the copy button does.
  */
 function ModeSwitch({ p }: { p: Project }) {
   const blocks = p.mode === 'blocks' ? p : blocksSourceOf(p);
@@ -220,7 +221,7 @@ function ModeSwitch({ p }: { p: Project }) {
         <span>{t(`mode.${mode}`)}</span>
       </span>
     ) : (
-      <button type="button" class="mode-other" title={title} onClick={() => void openProject(target.id)}>
+      <button type="button" class="mode-other" title={title} onClick={() => void (mode === 'python' ? openPythonCopy() : openProject(target.id))}>
         <Icon name={mode === 'blocks' ? 'blocks' : 'code'} />
         <span>{t(`mode.${mode}`)}</span>
       </button>
