@@ -26,7 +26,8 @@ import { t, formatTime } from '../i18n';
 import { Button, Icon } from './kit';
 import { Menu } from './Menu';
 import { connect, disconnect, fingerprint, installStartup, restartRuntime, run, startupFiles, stop } from '../app/board';
-import { exportAllProjects, exportCurrentProject, saveNow } from '../app/projects';
+import { blocksSourceOf, exportAllProjects, exportCurrentProject, openProject, pythonCopyOf, saveNow } from '../app/projects';
+import type { Project } from '../project/model';
 import { Sidebar } from './Sidebar';
 import { ConsolePanel } from './ConsolePanel';
 import { PythonWorkspace } from './PythonWorkspace';
@@ -159,12 +160,7 @@ function Toolbar() {
             { label: t('project.exportAll'), icon: 'download', onSelect: () => void exportAllProjects(), disabled: !p && !projectList.value.length },
           ]}
         />
-        {p && (
-          <span class={`mode-badge mode-${p.mode}`} title={t(`mode.${p.mode}.explain`)}>
-            <Icon name={p.mode === 'blocks' ? 'blocks' : 'code'} />
-            <span>{t(`mode.${p.mode}`)}</span>
-          </span>
-        )}
+        {p && <ModeSwitch p={p} />}
       </div>
       <div class="toolbar-group toolbar-main">
         {connected ? (
@@ -197,6 +193,41 @@ function Toolbar() {
         />
       </div>
     </header>
+  );
+}
+
+/**
+ * The open project's mode. A Blocks project and its Python copy show both
+ * modes, so one click moves between them (MODE 02, MODE 03).
+ */
+function ModeSwitch({ p }: { p: Project }) {
+  const blocks = p.mode === 'blocks' ? p : blocksSourceOf(p);
+  const python = p.mode === 'python' ? p : pythonCopyOf(p.id);
+  if (!blocks || !python) {
+    return (
+      <span class={`mode-badge mode-${p.mode}`} title={t(`mode.${p.mode}.explain`)}>
+        <Icon name={p.mode === 'blocks' ? 'blocks' : 'code'} />
+        <span>{t(`mode.${p.mode}`)}</span>
+      </span>
+    );
+  }
+  const side = (target: Project, mode: 'blocks' | 'python', title: string) =>
+    target.id === p.id ? (
+      <span class={`mode-badge mode-${mode}`} aria-current="true" title={t(`mode.${mode}.explain`)}>
+        <Icon name={mode === 'blocks' ? 'blocks' : 'code'} />
+        <span>{t(`mode.${mode}`)}</span>
+      </span>
+    ) : (
+      <button type="button" class="mode-other" title={title} onClick={() => void openProject(target.id)}>
+        <Icon name={mode === 'blocks' ? 'blocks' : 'code'} />
+        <span>{t(`mode.${mode}`)}</span>
+      </button>
+    );
+  return (
+    <span class="mode-switch" role="group" aria-label={t('mode.switch.label')}>
+      {side(blocks, 'blocks', t('mode.switch.toBlocks', { name: blocks.name }))}
+      {side(python, 'python', t('mode.switch.toPython', { name: python.name }))}
+    </span>
   );
 }
 

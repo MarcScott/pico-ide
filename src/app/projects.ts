@@ -33,6 +33,8 @@ import { StorageError } from '../project/storage';
 import { STARTERS, type Starter } from '../project/starters';
 import { t } from '../i18n';
 import { downloadBytes } from '../ui/kit';
+import { choose } from '../ui/dialogs/basic';
+import { sha256Hex } from '../transport/bytes';
 import { saveSettings } from './settings';
 
 const SAVE_DELAY_MS = 400;
@@ -285,28 +287,73 @@ async function readChosenFile(file: File, keepTimes: boolean): Promise<FileImpor
   return importFile(file.name, data, { keepTimes });
 }
 
+/** The Python copy of a Blocks project that changed most recently, if there is one. */
+export function pythonCopyOf(blocksId: string): Project | undefined {
+  return projectList.value
+    .filter((x) => x.origin?.kind === 'python-copy' && x.origin.sourceId === blocksId)
+    .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))[0];
+}
+
+/** The Blocks project a Python copy was made from, if it is still in this browser. */
+export function blocksSourceOf(p: Project): Project | undefined {
+  const id = p.origin?.sourceId;
+  return id ? projectList.value.find((x) => x.id === id && x.mode === 'blocks') : undefined;
+}
+
 /**
- * Make an editable Python copy of a Blocks project (MODE 02). The original
- * stays unchanged and can be reopened at any time.
+ * Open the Python copy of the open Blocks project, or make one if there is
+ * none (MODE 02). When the blocks have changed since the copy was made, ask
+ * whether to open it or make a new one. A new copy never replaces the old
+ * one, so Python edits are kept (MODE 03).
  */
-export async function createPythonCopy(): Promise<void> {
+export async function openPythonCopy(): Promise<void> {
   const p = project.value;
   const code = generated.value?.code;
   if (!p || p.mode !== 'blocks' || !code) return;
+  const copy = pythonCopyOf(p.id);
+  if (copy) {
+    const made = copy.origin?.fingerprint;
+    const changed = made !== undefined && made !== (await sha256Hex(code));
+    const choice = changed
+      ? await choose({
+          title: t('mode.changed.title'),
+          message: t('mode.changed.message', { name: copy.name }),
+          options: [
+            { value: 'new', label: t('mode.changed.new') },
+            { value: 'open', label: t('mode.changed.open'), primary: true },
+          ],
+        })
+      : 'open';
+    if (choice === 'open') return openProject(copy.id);
+    if (choice !== 'new') return;
+  }
+  await createPythonCopy(p, code);
+}
+
+/** Make an editable Python copy of a Blocks project. The original stays unchanged. */
+async function createPythonCopy(p: Project, code: string): Promise<void> {
   await saveNow();
   const now = new Date().toISOString();
   const copy = createProject({
-    name: t('project.pythonCopyName', { name: p.name }),
+    name: pythonCopyName(p.name),
     mode: 'python',
     files: [{ path: 'main.py', content: code }],
     dependencies: p.dependencies,
     board: p.board,
   });
-  copy.origin = { kind: 'python-copy', sourceId: p.id, sourceName: p.name, createdAt: now };
+  copy.origin = { kind: 'python-copy', sourceId: p.id, sourceName: p.name, createdAt: now, fingerprint: await sha256Hex(code) };
   await localStore.putProject(copy);
   await loadProjectList();
   setOpenProject(copy);
   consoleModel.notice(t('mode.copyCreated', { name: p.name }), 'info');
+}
+
+/** "Blink (Python)", or "Blink (Python 2)" and so on when that name is taken. */
+function pythonCopyName(name: string): string {
+  const taken = new Set(projectList.value.map((x) => x.name));
+  let copyName = t('project.pythonCopyName', { name });
+  for (let n = 2; taken.has(copyName); n++) copyName = t('project.pythonCopyNameNumbered', { name, number: n });
+  return copyName;
 }
 
 // ---------------------------------------------------------------- files in a Python project

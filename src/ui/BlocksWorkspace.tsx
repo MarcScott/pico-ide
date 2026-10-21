@@ -12,7 +12,7 @@ import * as Blockly from 'blockly/core';
 import type { EditorView } from '@codemirror/view';
 import { batch } from '@preact/signals';
 import { generated, problems, project, reveal, settings } from '../app/state';
-import { updateProject, createPythonCopy } from '../app/projects';
+import { updateProject, openPythonCopy, pythonCopyOf } from '../app/projects';
 import { injectWorkspace, ensureStartBlock } from '../blocks/workspace';
 import { generateProgram } from '../blocks/generator';
 import { validateWorkspace, showProblemsOnBlocks, type Problem } from '../blocks/validate';
@@ -187,6 +187,7 @@ function BlocksEditor() {
   }, [reveal.value]);
 
   const list = problems.value;
+  const hasCopy = pythonCopyOf(project.value!.id) !== undefined;
   const errors = list.filter((x) => x.severity === 'error');
   const warnings = list.filter((x) => x.severity === 'warning');
   return (
@@ -200,8 +201,8 @@ function BlocksEditor() {
           </div>
           <p class="muted small">{t('preview.readOnly')}</p>
           <div class="preview-code" ref={previewHost} dir="ltr" />
-          <Button icon="copy" label={t('mode.createCopy')} onClick={() => void createPythonCopy()} />
-          <p class="muted small">{t('mode.createCopyExplain')}</p>
+          <Button icon="copy" label={hasCopy ? t('mode.openCopy') : t('mode.createCopy')} onClick={() => void openPythonCopy()} />
+          <p class="muted small">{hasCopy ? t('mode.openCopyExplain') : t('mode.createCopyExplain')}</p>
           {(errors.length > 0 || warnings.length > 0) && (
             <div class="problems" aria-live="polite">
               <h3>

@@ -56,8 +56,12 @@ export interface Project {
   components: ComponentSummary[];
   createdAt: string;
   updatedAt: string;
-  /** Set when this project is an editable Python copy of a Blocks project. */
-  origin?: { kind: 'python-copy'; sourceId: string; sourceName: string; createdAt: string };
+  /**
+   * Set when this project is an editable Python copy of a Blocks project.
+   * `fingerprint` is of the Python the blocks made at that time, to tell
+   * whether the blocks have changed since. Older copies do not have it.
+   */
+  origin?: { kind: 'python-copy'; sourceId: string; sourceName: string; createdAt: string; fingerprint?: string };
   /** When the project was last exported to a file. */
   exportedAt?: string;
   /** Last "Install to run on power up": when and a fingerprint of the files. */
