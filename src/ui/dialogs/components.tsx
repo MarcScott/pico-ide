@@ -38,6 +38,20 @@ function pwmChannelsInUse(ws: Blockly.Workspace): Map<string, { gp: number; name
   return out;
 }
 
+/** Pins used by the components already set up, labelled with each pin's role, for the pin diagram. */
+export function componentPinMarks(ws: Blockly.Workspace, kind: PinMark['kind']): PinMark[] {
+  const marks: PinMark[] = [];
+  for (const b of ws.getTopBlocks(false)) {
+    const type = COMPONENT_TYPES.find((c) => c.setupBlock === b.type);
+    if (!type || !b.isEnabled()) continue;
+    const name = ws.getVariableMap().getVariableById(b.getFieldValue('COMPONENT'))?.getName() ?? '?';
+    for (const role of type.pins) {
+      marks.push({ gp: Number(b.getFieldValue(role.field)), label: type.pins.length > 1 ? `${name} ${t(role.labelKey)}` : name, kind });
+    }
+  }
+  return marks;
+}
+
 /** I2C buses used by displays already set up, with their pins. */
 function i2cBusesInUse(ws: Blockly.Workspace): Map<number, { name: string; sda: number; scl: number }> {
   const out = new Map<number, { name: string; sda: number; scl: number }>();
@@ -86,6 +100,7 @@ function AddComponent({ typeId, ws, close }: { typeId: string; ws: Blockly.Works
   const type = componentType(typeId);
   const profile = getProfile(project.value?.board);
   const used = useMemo(() => usedPins(ws), [ws]);
+  const usedMarks = useMemo(() => componentPinMarks(ws, 'used'), [ws]);
   const channels = useMemo(() => pwmChannelsInUse(ws), [ws]);
   const buses = useMemo(() => i2cBusesInUse(ws), [ws]);
   const [name, setName] = useState(() => suggestName(ws, typeId));
@@ -126,7 +141,7 @@ function AddComponent({ typeId, ws, close }: { typeId: string; ws: Blockly.Works
   }
 
   const marks: PinMark[] = [
-    ...[...used.entries()].map(([gp, n]) => ({ gp, label: n, kind: 'used' as const })),
+    ...usedMarks,
     ...type.pins.map((role) => ({ gp: pins[role.field], label: type.pins.length > 1 ? `${trimmed || '?'} ${t(role.labelKey)}` : trimmed || '?', kind: 'selected' as const })),
   ];
 
@@ -244,7 +259,7 @@ function AddComponent({ typeId, ws, close }: { typeId: string; ws: Blockly.Works
             </div>
           )}
         </div>
-        <PicoDiagram marks={marks} showGround title={t('diagram.forComponent', { name: trimmed || t(type.nameKey) })} />
+        <PicoDiagram marks={marks} title={t('diagram.forComponent', { name: trimmed || t(type.nameKey) })} />
         <div class="dialog-actions">
           <Button label={t('common.cancel')} onClick={() => close()} />
           <Button type="submit" variant="primary" icon="plus" label={t('component.addButton')} />
@@ -282,7 +297,7 @@ export function openComponentHelp(typeId: string, name: string, pins: Record<str
               : t('component.inPythonText', { className: type.className })}
           </p>
         </div>
-        <PicoDiagram marks={marks} showGround />
+        <PicoDiagram marks={marks} />
       </div>
     </Dialog>
   ));
