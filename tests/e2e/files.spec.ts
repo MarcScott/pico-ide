@@ -128,5 +128,5 @@ test('QUAL 03: local data can be cleared after offering an export', async ({ pag
   await d.getByLabel('Type “delete” to confirm').fill('delete');
   await d.getByRole('button', { name: 'Delete everything' }).click();
   await expect(page.locator('.toolbar')).toBeVisible();
-  await expect(page.locator('.project-button')).toContainText('Blink an LED');
+  await expect(page.locator('.project-button')).toContainText('My project');
 });

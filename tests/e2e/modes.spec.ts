@@ -33,7 +33,7 @@ async function addDistanceSensor(page: Page, name: string): Promise<void> {
 
 test('MODE 02 and MODE 03: switch between blocks and their Python copy, which follows the blocks', async ({ page }) => {
   await page.goto('/');
-  await expect(page.locator('.project-button')).toContainText('Blink an LED');
+  await expect(page.locator('.project-button')).toContainText('My project');
   await projectMenu(page, 'New project');
   const np = page.getByRole('dialog', { name: 'New project' });
   await np.getByLabel('Project name').fill('Doorbell');
@@ -64,7 +64,7 @@ test('MODE 02 and MODE 03: switch between blocks and their Python copy, which fo
   await expect(page.locator('.project-button')).toContainText('Doorbell (Python)');
   await expect(pythonCode).toContainText('DistanceSensor');
   await expect(page.locator('.console')).toContainText('Updated “Doorbell (Python)” to match your blocks.');
-  expect(await projectNames(page)).toEqual(['Blink an LED', 'Doorbell', 'Doorbell (Python)']);
+  expect(await projectNames(page)).toEqual(['Doorbell', 'Doorbell (Python)', 'My project']);
 
   // Change the copy's code. Unchanged blocks leave it alone.
   const updated = await pythonCode.innerText();
@@ -97,7 +97,7 @@ test('MODE 02 and MODE 03: switch between blocks and their Python copy, which fo
   await expect(page.locator('.project-button')).toContainText('Doorbell (Python)');
   await expect(pythonCode).toContainText('distance2');
   await expect(pythonCode).not.toContainText('# my change');
-  expect(await projectNames(page)).toEqual(['Blink an LED', 'Doorbell', 'Doorbell (Python)']);
+  expect(await projectNames(page)).toEqual(['Doorbell', 'Doorbell (Python)', 'My project']);
 
   // Now that it matches, going back and forth does not ask again.
   await modes.getByRole('button', { name: 'Blocks' }).click();
@@ -107,8 +107,8 @@ test('MODE 02 and MODE 03: switch between blocks and their Python copy, which fo
 
   // A project with no copy shows only its own mode.
   await projectMenu(page, 'Open a project…');
-  await page.getByRole('dialog', { name: 'Your projects' }).locator('.project-list li').filter({ hasText: 'Blink an LED' }).getByRole('button', { name: 'Open', exact: true }).click();
-  await expect(page.locator('.project-button')).toHaveText('Blink an LED');
+  await page.getByRole('dialog', { name: 'Your projects' }).locator('.project-list li').filter({ hasText: 'My project' }).getByRole('button', { name: 'Open', exact: true }).click();
+  await expect(page.locator('.project-button')).toHaveText('My project');
   await expect(modes).toHaveCount(0);
   await expect(page.locator('.mode-badge').first()).toContainText('Blocks');
 });

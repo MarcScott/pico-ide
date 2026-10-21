@@ -9,7 +9,7 @@
 // put back afterwards, even if a run is interrupted (see protectBoard).
 import { test, expect, type Page } from '@playwright/test';
 import { installSerialBridge, type Bridge } from './serial-bridge';
-import { PORT, connect, consoleOut, newPythonProject, protectBoard, restoreBoard, run, setEditorText, status, waitForPort, withBoard } from './helpers';
+import { PORT, connect, consoleOut, newPythonProject, newStarterProject, protectBoard, restoreBoard, run, setEditorText, status, waitForPort, withBoard } from './helpers';
 
 test.skip(!PORT, 'Set PICO_PORT to run the acceptance tests');
 test.describe.configure({ mode: 'serial' });
@@ -89,6 +89,7 @@ test('AT 10: a program that ignores Stop reports the timeout and recovery steps'
 
 test('AT 10: Stop interrupts a loop and switches off generated outputs', async ({ page, context }) => {
   await start(page, context);
+  await newStarterProject(page, 'Blink an LED', 'Blink an LED');
   await connect(page);
   await run(page);
   await expect(status(page)).toHaveText(/Program running/);

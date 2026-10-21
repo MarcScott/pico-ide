@@ -30,7 +30,7 @@ import {
   type FileImport,
 } from '../project/archive';
 import { StorageError } from '../project/storage';
-import { STARTERS, type Starter } from '../project/starters';
+import type { Starter } from '../project/starters';
 import { t } from '../i18n';
 import { downloadBytes } from '../ui/kit';
 import { choose } from '../ui/dialogs/basic';
@@ -119,7 +119,7 @@ export async function newProject(opts: { name: string; mode: 'blocks' | 'python'
 }
 
 export function emptyBlocks(): unknown {
-  return { blocks: { languageVersion: 0, blocks: [{ type: 'pico_start', x: 260, y: 40 }] } };
+  return { blocks: { languageVersion: 0, blocks: [{ type: 'pico_start', x: 40, y: 40 }] } };
 }
 
 export async function renameProject(id: string, name: string): Promise<void> {
@@ -159,7 +159,7 @@ export async function deleteProject(id: string): Promise<void> {
   if (project.value?.id === id) {
     const next = projectList.value.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))[0];
     if (next) setOpenProject(next);
-    else await newProject({ name: t('project.defaultName'), mode: 'blocks', starter: STARTERS[0] });
+    else await newProject({ name: t('project.defaultName'), mode: 'blocks' });
   }
 }
 
