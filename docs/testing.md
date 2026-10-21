@@ -91,4 +91,5 @@ also the quickest way to get a Pico out of BOOTSEL mode after an interrupted tes
 
 1. `npm run dev`, then open http://localhost:5173 in Chrome.
 2. Plug in the Pico, choose **Connect**, pick the Pico in the chooser.
-3. Choose **Run**: the onboard LED blinks. Choose **Stop**: it stops and switches off.
+3. Open the project menu, choose **New project**, pick the **Blink an LED** starter and choose **Create project**.
+4. Choose **Run**: the onboard LED blinks. Choose **Stop**: it stops and switches off.

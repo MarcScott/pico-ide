@@ -145,6 +145,17 @@ export async function newPythonProject(page: Page, name: string, files: Record<s
   }
 }
 
+/** Create a new blocks project from a starter via the UI. */
+export async function newStarterProject(page: Page, name: string, starter: string): Promise<void> {
+  await page.locator('.project-button').click();
+  await page.getByRole('menuitem', { name: 'New project' }).click();
+  const dialog = page.getByRole('dialog', { name: 'New project' });
+  await dialog.getByLabel('Project name').fill(name);
+  await dialog.getByText(starter, { exact: true }).click();
+  await dialog.getByRole('button', { name: 'Create project' }).click();
+  await expect(page.locator('.project-button')).toContainText(name);
+}
+
 /** Replace the text in the visible code editor. */
 export async function setEditorText(page: Page, text: string): Promise<void> {
   const editor = page.locator('.code-host .cm-content');

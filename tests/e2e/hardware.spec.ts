@@ -8,6 +8,7 @@
 // Run with: PICO_PORT=/dev/cu.usbmodemXXXX npx playwright test
 import { test, expect, type Page } from '@playwright/test';
 import { installSerialBridge } from './serial-bridge';
+import { newStarterProject } from './helpers';
 
 const PORT = process.env.PICO_PORT;
 test.skip(!PORT, 'Set PICO_PORT to the Pico serial port to run hardware tests');
@@ -22,6 +23,7 @@ async function connect(page: Page) {
 test('connect, run the blink blocks program, stop', async ({ context, page }) => {
   await installSerialBridge(context, PORT!);
   await page.goto('/');
+  await newStarterProject(page, 'Blink an LED', 'Blink an LED');
   await connect(page);
   await expect(consoleOut(page)).toContainText('Connected to Raspberry Pi Pico');
   await page.getByRole('button', { name: 'Run', exact: true }).click();

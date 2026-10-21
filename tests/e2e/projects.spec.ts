@@ -39,7 +39,7 @@ test('PROJ 01: export all projects to one file, delete local data, import it, an
     };
   });
   await page.goto('/');
-  await expect(page.locator('.project-button')).toContainText('Blink an LED');
+  await expect(page.locator('.project-button')).toContainText('My project');
 
   // Two projects: Python with two files, and Blocks from a starter.
   await newPythonProject(page, 'Weather station', { 'main.py': 'import helper\nprint(helper.WEATHER)\n', 'helper.py': 'WEATHER = "sunny"\n' });
@@ -59,7 +59,7 @@ test('PROJ 01: export all projects to one file, delete local data, import it, an
   const path = (await file.path())!;
   const manifest = JSON.parse(strFromU8(unzipSync(readFileSync(path))['pico-projects.json']));
   expect(manifest.format).toBe(1);
-  expect(manifest.projects.map((p: { name: string }) => p.name).sort()).toEqual(['Blink an LED', 'Doorbell', 'Weather station']);
+  expect(manifest.projects.map((p: { name: string }) => p.name).sort()).toEqual(['Doorbell', 'My project', 'Weather station']);
   await expect(consoleOut(page)).toContainText('Exported 3 projects to pico-projects-');
 
   // Delete everything saved in this browser. The export there makes one file now, too.
@@ -71,7 +71,7 @@ test('PROJ 01: export all projects to one file, delete local data, import it, an
   expect((await resetDownload).suggestedFilename()).toMatch(/^pico-projects-\d{4}-\d{2}-\d{2}\.zip$/);
   await reset.getByLabel('Type “delete” to confirm').fill('delete');
   await reset.getByRole('button', { name: 'Delete everything' }).click();
-  await expect(page.locator('.project-button')).toContainText('Blink an LED');
+  await expect(page.locator('.project-button')).toContainText('My project');
   await projectMenu(page, 'Open a project…');
   await expect(page.getByRole('dialog', { name: 'Your projects' }).locator('.project-list li')).toHaveCount(1);
   await page.keyboard.press('Escape');
@@ -84,11 +84,11 @@ test('PROJ 01: export all projects to one file, delete local data, import it, an
   await expect(summary).toContainText('Imported 3 projects. To see them all, choose Open a project.');
   await summary.getByRole('button', { name: 'OK' }).click();
 
-  // Both projects are back. Nothing was replaced: the new Blink an LED is still here too.
+  // Both projects are back. Nothing was replaced: the new My project is still here too.
   await projectMenu(page, 'Open a project…');
   const rows = page.getByRole('dialog', { name: 'Your projects' }).locator('.project-list li');
   await expect(rows).toHaveCount(4);
-  await expect(rows.filter({ hasText: 'Blink an LED' })).toHaveCount(2);
+  await expect(rows.filter({ hasText: 'My project' })).toHaveCount(2);
   await page.keyboard.press('Escape');
 
   await openFromList(page, 'Weather station');

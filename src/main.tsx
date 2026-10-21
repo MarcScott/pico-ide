@@ -21,7 +21,6 @@ import { setPinLabelFormatters } from './blocks/fields';
 import { registerBlockHelpMenu } from './ui/BlocksWorkspace';
 import { loadCatalogue } from './app/libraries';
 import { loadProjectList, newProject, setOpenProject } from './app/projects';
-import { STARTERS } from './project/starters';
 import { registerServiceWorker } from './offline/client';
 import { serialSupport } from './transport/webserial';
 import { alertDialog, confirm, prompt } from './ui/dialogs/basic';
@@ -63,7 +62,7 @@ async function boot(): Promise<void> {
   await loadProjectList();
   const last = projectList.value.find((p) => p.id === settings.value.lastProjectId) ?? [...projectList.value].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))[0];
   if (last) setOpenProject(last);
-  else await newProject({ name: t(STARTERS[0].nameKey), mode: 'blocks', starter: STARTERS[0] });
+  else await newProject({ name: t('project.defaultName'), mode: 'blocks' });
 
   initEllie(connection, consoleModel);
   render(<App />, document.getElementById('app')!);
