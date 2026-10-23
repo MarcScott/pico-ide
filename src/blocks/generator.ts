@@ -713,6 +713,13 @@ function installGenerators(gen: MicroPythonGenerator): void {
     const text = g.valueToCode(b, 'TEXT', Order.NONE) || "''";
     return [`''.join(reversed(${text}))`, Order.FUNCTION_CALL];
   };
+  forBlock['text_prompt_ext'] = forBlock['text_prompt'] = (b, g) => {
+    // Blockly wraps input() in a text_prompt() helper that tries Python 2's
+    // raw_input() first. MicroPython only has input(), so call it directly.
+    const question = b.getField('TEXT') ? g.quote_(b.getFieldValue('TEXT')) : g.valueToCode(b, 'TEXT', Order.NONE) || "''";
+    const code = `input(${question})`;
+    return [b.getFieldValue('TYPE') === 'NUMBER' ? `float(${code})` : code, Order.FUNCTION_CALL];
+  };
 }
 
 function distanceHelpers(g: MicroPythonGenerator): { cm: string; valid: string } {

@@ -167,6 +167,9 @@ describe('MicroPython generator (BLK 06, BLK 08, BLK 09, RUN 05)', () => {
       program([], [], [
         { type: 'text_print', inputs: { TEXT: { block: { type: 'text_reverse', inputs: { TEXT: { block: { type: 'text', fields: { TEXT: 'abc' } } } } } } } },
         { type: 'text_print', inputs: { TEXT: { block: { type: 'text_changeCase', fields: { CASE: 'TITLECASE' }, inputs: { TEXT: { block: { type: 'text', fields: { TEXT: 'a b' } } } } } } } },
+        { type: 'text_print', inputs: { TEXT: { block: { type: 'text_prompt_ext', fields: { TYPE: 'TEXT' }, inputs: { TEXT: { block: { type: 'text', fields: { TEXT: 'Name?' } } } } } } } },
+        { type: 'text_print', inputs: { TEXT: { block: { type: 'text_prompt_ext', fields: { TYPE: 'NUMBER' }, inputs: { TEXT: { block: { type: 'text', fields: { TEXT: 'Age?' } } } } } } } },
+        { type: 'text_print', inputs: { TEXT: { block: { type: 'text_prompt', fields: { TYPE: 'TEXT', TEXT: 'Colour?' } } } } },
       ]),
     );
     const code = generateProgram(ws).code;
@@ -174,6 +177,11 @@ describe('MicroPython generator (BLK 06, BLK 08, BLK 09, RUN 05)', () => {
     expect(code).not.toContain('[::-1]');
     expect(code).not.toContain('.title()');
     expect(code).toContain("def title_case(text):");
+    expect(code).toContain("print(input('Name?'))");
+    expect(code).toContain("print(float(input('Age?')))");
+    expect(code).toContain("print(input('Colour?'))");
+    expect(code).not.toContain('raw_input');
+    expect(code).not.toContain('text_prompt');
   });
 
   test('each generated line maps back to its block (BLK 10)', () => {
