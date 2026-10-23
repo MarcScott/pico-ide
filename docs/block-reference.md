@@ -9,8 +9,9 @@ The toolbox follows Detect → Decide → Do (D 11). Decide shows Logic's blocks
 Variables, Math, Text, Lists and Colour; Functions comes after Do. Blockly's "print" is in Do and
 its prompt block is in Detect, under "On the computer", and they take the Do and Detect colours.
 The prompt block reads like Scratch's: "ask *question* and wait for *text* / *a number*". Its
-field and input keep Blockly's names (`TYPE`, `TEXT`), so it saves and generates as before:
-Blockly's `text_prompt()` helper, which calls `input()`, wrapped in `float()` for a number.
+field and input keep Blockly's names (`TYPE`, `TEXT`), so it saves as before. It generates
+`input(question)`, wrapped in `float()` for a number (see "MicroPython compatibility of standard
+blocks").
 
 All generated programs share one layout: imports, component setup (once per component, before use),
 variables, helpers, functions, event handlers, then the "when the program starts" stack inside
@@ -229,4 +230,5 @@ Generated code for every standard block was run on a Pico (MicroPython 1.29.0); 
 | --- | --- | --- | --- |
 | change case → Title Case | `s.title()` | `str.title` does not exist | small `title_case()` helper |
 | reverse text | `s[::-1]` | strings cannot be sliced with a step | `''.join(reversed(s))` |
+| ask *question* and wait | `text_prompt(q)`, a helper that tries `raw_input()` then `input()` | works, but there is no `raw_input`, so the helper is only noise for children reading the code | `input(q)`, or `float(input(q))` for a number |
 | change *x* by, average, median, is prime | `from numbers import Number` | no `numbers` module | `Number = (int, float)` (works with `isinstance`) |

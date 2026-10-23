@@ -62,12 +62,12 @@ describe('Toolbox (BLK 01, D 11)', () => {
     expect(ask.inputList.at(-1)!.fieldRow.at(-1)!.getText()).toBe('a number');
     // The same field name and value as Blockly's own block, so old projects load.
     expect(Blockly.serialization.blocks.save(ask)).toMatchObject({ type: 'text_prompt_ext', fields: { TYPE: 'NUMBER' } });
-    // And the Python asks as before.
+    // And the Python asks with plain input().
     const question = { block: { type: 'text_prompt_ext', fields: { TYPE: 'NUMBER' }, inputs: { TEXT: { shadow: { type: 'text', fields: { TEXT: 'How old are you?' } } } } } };
     const start = { type: 'pico_start', x: 0, y: 0, inputs: { DO: { block: { type: 'text_print', inputs: { TEXT: question } } } } };
     const program = new Blockly.Workspace();
     Blockly.serialization.workspaces.load({ blocks: { languageVersion: 0, blocks: [start] } } as never, program);
-    expect(generateProgram(program).code).toMatch(/print\(float\(\w+\('How old are you\?'\)\)\)/);
+    expect(generateProgram(program).code).toContain("print(float(input('How old are you?')))");
   });
 
   test('each block is in one category only', () => {
