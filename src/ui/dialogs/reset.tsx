@@ -12,7 +12,7 @@ import { Button, Dialog, Notice } from '../kit';
 import { localStore, projectList, showDialog } from '../../app/state';
 import { t } from '../../i18n';
 import { forgetOffline } from '../../offline/client';
-import { exportAllProjects } from '../../app/projects';
+import { exportAllProjects, saveNow } from '../../app/projects';
 
 export function openResetData(): Promise<void> {
   return showDialog<void>((close) => <ResetDialog close={close} />);
@@ -36,6 +36,10 @@ function ResetDialog({ close }: { close: () => void }) {
             label={t('reset.confirm')}
             disabled={confirmText.trim().toLowerCase() !== word.toLowerCase()}
             onClick={async () => {
+              // Finish a save that is still waiting, such as the one exporting starts. Left until
+              // after the delete, it would put the open project back, and the browser would ask
+              // whether to leave the page with changes not saved.
+              await saveNow();
               await localStore.clearAll();
               await forgetOffline();
               location.reload();
