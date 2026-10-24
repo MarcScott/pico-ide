@@ -11,7 +11,7 @@ import { writeFileSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { installSerialBridge, type Bridge } from './serial-bridge';
-import { PORT, connect, consoleOut, newPythonProject, run, status, withBoard } from './helpers';
+import { PORT, connect, consoleOut, newPythonProject, protectBoard, putTestMainPy, restoreBoard, run, status, withBoard } from './helpers';
 
 let bridge: Bridge | null = null;
 test.afterEach(async ({ page }) => {
@@ -24,10 +24,17 @@ test.describe('with a Pico', () => {
   test.skip(!PORT, 'Set PICO_PORT');
   test.describe.configure({ mode: 'serial' });
 
+  // The file manager test looks for main.py, so put the tests' own there.
+  test.beforeAll(async () => {
+    await protectBoard(['/main.py'], []);
+    await putTestMainPy();
+  });
+
   test.afterAll(async () => {
     await withBoard(async (fs) => {
       if (await fs.stat('/ide-files-test')) await fs.removeTree('/ide-files-test');
     });
+    await restoreBoard();
   });
 
   test('upload, view, rename, download and delete files on the Pico', async ({ page, context }) => {

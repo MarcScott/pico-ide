@@ -10,7 +10,7 @@
 import { test, expect, type Page } from '@playwright/test';
 import { SerialPort } from 'serialport';
 import { installSerialBridge, type Bridge } from './serial-bridge';
-import { PORT, connect, consoleOut, status } from './helpers';
+import { PORT, connect, consoleOut, newPythonProject, status, useDetectedBoard } from './helpers';
 
 let bridge: Bridge | null = null;
 test.afterEach(async ({ page }) => {
@@ -61,15 +61,20 @@ test('AT 12: the core workflow works from the keyboard', async ({ page, context 
   test.skip(!PORT, 'Set PICO_PORT');
   bridge = await installSerialBridge(context, PORT!);
   await page.goto('/');
-  // Tab to Connect and press Enter.
+  // A program that is still running when Stop is pressed.
+  await newPythonProject(page, 'Keyboard test', { 'main.py': 'from time import sleep\nwhile True:\n    sleep(0.1)\n' });
+  // Tab to Connect from the project menu, where focus goes when the New project dialog closes.
+  await page.locator('.project-button').focus();
   for (let i = 0; i < 20; i++) {
     await page.keyboard.press('Tab');
     if ((await page.evaluate(() => document.activeElement?.textContent?.trim())) === 'Connect') break;
   }
   const outline = await page.evaluate(() => getComputedStyle(document.activeElement!).outlineStyle);
   expect(outline).not.toBe('none'); // visible focus
+  await useDetectedBoard(page);
   await page.keyboard.press('Enter');
   await expect(status(page)).toHaveText(/Pico ready/);
+  await expect(page.getByRole('dialog', { name: 'Which Pico is this?' })).toBeHidden();
   // Run with F5 and stop with Shift+F5.
   await page.keyboard.press('F5');
   await expect(status(page)).toHaveText(/Program running/);

@@ -8,7 +8,7 @@
 // Run with: PICO_PORT=/dev/cu.usbmodemXXXX npx playwright test
 import { test, expect, type Page } from '@playwright/test';
 import { installSerialBridge } from './serial-bridge';
-import { newStarterProject } from './helpers';
+import { newStarterProject, useDetectedBoard } from './helpers';
 
 const PORT = process.env.PICO_PORT;
 test.skip(!PORT, 'Set PICO_PORT to the Pico serial port to run hardware tests');
@@ -16,8 +16,10 @@ test.skip(!PORT, 'Set PICO_PORT to the Pico serial port to run hardware tests');
 const consoleOut = (page: Page) => page.locator('.console-output');
 
 async function connect(page: Page) {
+  await useDetectedBoard(page);
   await page.getByRole('button', { name: 'Connect', exact: true }).click();
   await expect(page.locator('.conn-status')).toHaveText(/Pico ready/);
+  await expect(page.getByRole('dialog', { name: 'Which Pico is this?' })).toBeHidden();
 }
 
 test('connect, run the blink blocks program, stop', async ({ context, page }) => {

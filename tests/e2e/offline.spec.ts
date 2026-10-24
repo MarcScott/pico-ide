@@ -11,16 +11,19 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { installSerialBridge } from './serial-bridge';
-import { connect, newPythonProject, protectBoard, restoreBoard, run } from './helpers';
+import { connect, newPythonProject, protectBoardWithoutLibraries, putTestMainPy, restoreBoard, run } from './helpers';
 
 const PORT = process.env.PICO_PORT;
 const BASE = 'http://localhost:4173';
 test.use({ baseURL: BASE, serviceWorkers: 'allow' });
 test.skip(!PORT, 'Set PICO_PORT to run the offline hardware test');
 
-// AT 13 installs a startup program, which replaces the Pico's own main.py.
+// AT 13 installs a startup program, which replaces the Pico's own main.py. Before that it
+// looks for main.py in the file manager, so put the tests' own there. It also installs
+// picozero and ssd1306, which needs a Pico without copies the IDE did not install.
 test.beforeAll(async () => {
-  await protectBoard(['/main.py', '/hello.py'], ['/backup']);
+  await protectBoardWithoutLibraries(['picozero', 'ssd1306'], ['/main.py', '/hello.py'], ['/backup']);
+  await putTestMainPy();
 });
 test.afterAll(async () => {
   await restoreBoard();
@@ -73,7 +76,10 @@ test('AT 13: prepare, close the browser, and do the whole workflow without a net
     await page.getByRole('dialog', { name: 'Add an LED' }).getByRole('button', { name: 'Add' }).click();
     await expect(page.locator('.preview .cm-content')).toContainText('= LED(15)');
     await run(page);
-    await expect(page.locator('.conn-status')).toHaveText(/Program running/);
+    // The Pico starts without picozero (see beforeAll), so install it from the offline copy first.
+    await page.getByRole('button', { name: 'Install and run' }).click();
+    await page.getByRole('dialog', { name: 'Install picozero?' }).getByRole('button', { name: /Install/ }).click();
+    await expect(page.locator('.conn-status')).toHaveText(/Program running/, { timeout: 30_000 });
     await page.getByRole('button', { name: 'Stop', exact: true }).click();
     await expect(consoleOut(page)).toContainText('Program stopped');
 
