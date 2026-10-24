@@ -126,8 +126,8 @@ export const BLOCK_CASES: BlockCase[] = [
   p('and', blk('logic_operation', { OP: 'AND' }, { A: blk('logic_boolean', { BOOL: 'TRUE' }), B: blk('logic_negate', {}, { BOOL: blk('logic_boolean', { BOOL: 'FALSE' }) }) }), 'True'),
 
   // Colour
-  p('colour rgb', blk('colour_rgb', {}, { RED: num(100), GREEN: num(50), BLUE: num(0) }), '#ff8000'),
-  p('colour blend', blk('colour_blend', {}, { COLOUR1: blk('colour_picker', { COLOUR: '#000000' }), COLOUR2: blk('colour_picker', { COLOUR: '#ffffff' }), RATIO: num(0.5) }), '#808080'),
+  p('colour rgb', blk('colour_rgb', {}, { RED: num(255), GREEN: num(128), BLUE: num(0) }), '#ff8000'),
+  p('colour blend', blk('colour_blend', {}, { COLOUR1: blk('colour_picker', { COLOUR: '#000000' }), COLOUR2: blk('colour_picker', { COLOUR: '#ffffff' }), RATIO: num(50) }), '#808080'),
   p('colour random', blk('colour_random'), /^#[0-9a-f]{6}$/),
 
   // Detect

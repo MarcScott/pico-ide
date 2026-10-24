@@ -46,7 +46,7 @@ const DEFINITIONS = [
   },
   {
     type: 'colour_blend',
-    message0: '%{BKY_COLOUR_BLEND_TITLE} %{BKY_COLOUR_BLEND_COLOUR1} %1 %{BKY_COLOUR_BLEND_COLOUR2} %2 %{BKY_COLOUR_BLEND_RATIO} %3',
+    message0: '%{BKY_COLOUR_BLEND_TITLE} %{BKY_COLOUR_BLEND_COLOUR1} %1 %{BKY_COLOUR_BLEND_COLOUR2} %2 %{BKY_COLOUR_BLEND_RATIO} %3 %',
     args0: [
       { type: 'input_value', name: 'COLOUR1', check: 'Colour', align: 'RIGHT' },
       { type: 'input_value', name: 'COLOUR2', check: 'Colour', align: 'RIGHT' },
@@ -73,10 +73,10 @@ export function defineColourBlocks(gen: MicroPythonGenerator): void {
     const fn = g.provideFunction_(
     'colour_rgb',
     `def ${g.FUNCTION_NAME_PLACEHOLDER_}(r, g, b):
-  # Make a colour from red, green and blue percentages (0 to 100).
-  r = round(min(100, max(0, r)) * 2.55)
-  g = round(min(100, max(0, g)) * 2.55)
-  b = round(min(100, max(0, b)) * 2.55)
+  # Make a colour from red, green and blue amounts (0 to 255).
+  r = round(min(255, max(0, r)))
+  g = round(min(255, max(0, g)))
+  b = round(min(255, max(0, b)))
   return '#%02x%02x%02x' % (r, g, b)
 `,
     );
@@ -89,11 +89,11 @@ export function defineColourBlocks(gen: MicroPythonGenerator): void {
     const fn = g.provideFunction_(
     'colour_blend',
     `def ${g.FUNCTION_NAME_PLACEHOLDER_}(colour1, colour2, ratio):
-  # Mix two colours. A ratio of 0 gives colour1 and 1 gives colour2.
+  # Mix two colours. A ratio of 0 gives colour1 and 100 gives colour2.
   r1, r2 = int(colour1[1:3], 16), int(colour2[1:3], 16)
   g1, g2 = int(colour1[3:5], 16), int(colour2[3:5], 16)
   b1, b2 = int(colour1[5:7], 16), int(colour2[5:7], 16)
-  ratio = min(1, max(0, ratio))
+  ratio = min(100, max(0, ratio)) / 100
   r = round(r1 * (1 - ratio) + r2 * ratio)
   g = round(g1 * (1 - ratio) + g2 * ratio)
   b = round(b1 * (1 - ratio) + b2 * ratio)

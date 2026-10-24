@@ -175,12 +175,12 @@ export function buildToolbox(): Blockly.utils.toolbox.ToolboxDefinition {
           cat('colour', 'colour_category', [
             b('colour_picker'),
             b('colour_random'),
-            b('colour_rgb', { inputs: { RED: shadowNum(100), GREEN: shadowNum(50), BLUE: shadowNum(0) } }),
+            b('colour_rgb', { inputs: { RED: shadowNum(255), GREEN: shadowNum(128), BLUE: shadowNum(0) } }),
             b('colour_blend', {
               inputs: {
                 COLOUR1: { shadow: { type: 'colour_picker', fields: { COLOUR: '#ff0000' } } },
                 COLOUR2: { shadow: { type: 'colour_picker', fields: { COLOUR: '#3333ff' } } },
-                RATIO: shadowNum(0.5),
+                RATIO: shadowNum(50),
               },
             }),
           ]),

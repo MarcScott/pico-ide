@@ -189,6 +189,17 @@ function checkLiterals(b: Blockly.Block, problems: Problem[]): void {
     const v = literal(b, 'VOLUME');
     if (v !== null && (v < 0 || v > 100)) problems.push({ severity: 'warning', blockId: b.id, key: 'problem.percentRange' });
   }
+  if (b.type === 'colour_blend') {
+    const n = literal(b, 'RATIO');
+    if (n !== null && (n < 0 || n > 100)) problems.push({ severity: 'warning', blockId: b.id, key: 'problem.percentRange' });
+  }
+  if (b.type === 'colour_rgb') {
+    const outside = ['RED', 'GREEN', 'BLUE'].some((input) => {
+      const n = literal(b, input);
+      return n !== null && (n < 0 || n > 255);
+    });
+    if (outside) problems.push({ severity: 'warning', blockId: b.id, key: 'problem.colourRange' });
+  }
   if (b.type === 'pico_speaker_freq') {
     const f = literal(b, 'FREQ');
     if (f !== null && f < 131) problems.push({ severity: 'warning', blockId: b.id, key: 'problem.freqLow' });
