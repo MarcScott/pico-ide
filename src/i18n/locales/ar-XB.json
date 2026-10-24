@@ -371,6 +371,7 @@
   "problem.emptyInput": "‫This block has an empty space. Fill it in so the block knows what to do.‬",
   "problem.duplicateEvent": "‫There is more than one of these event blocks. Only the last one will work. Put everything in one block.‬",
   "problem.percentRange": "‫Use a number from 0 to 100.‬",
+  "problem.colourRange": "‫Red, green and blue each go from 0 (none) to 255 (as bright as it can be). Use a number from 0 to 255.‬",
   "problem.freqLow": "‫Sounds below 131 Hz are not supported. Use 131 Hz or more.‬",
   "problem.timesLow": "‫Use a number of times of 1 or more.‬",
   "problem.negativeTime": "‫Times cannot be less than 0 seconds.‬",

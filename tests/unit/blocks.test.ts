@@ -344,6 +344,21 @@ describe('block validation (BLK 05, BLK 07, AT 11)', () => {
     expect(keys(ws)).toContain('error:problem.activeBuzzerVolume');
   });
 
+  test('colours outside 0 to 255, and blends outside 0 to 100, are warnings', () => {
+    const rgb = (id: string, red: number) => ({ block: { type: 'colour_rgb', id, inputs: { RED: num(red), GREEN: num(128), BLUE: num(0) } } });
+    const blend = (id: string, ratio: number) => ({
+      block: { type: 'colour_blend', id, inputs: { COLOUR1: rgb(`${id}1`, 0), COLOUR2: rgb(`${id}2`, 255), RATIO: num(ratio) } },
+    });
+    const ws = load(program([], [], [
+      { type: 'text_print', inputs: { TEXT: rgb('over', 256) } },
+      { type: 'text_print', inputs: { TEXT: rgb('under', -1) } },
+      { type: 'text_print', inputs: { TEXT: blend('half', 50) } },
+      { type: 'text_print', inputs: { TEXT: blend('more', 101) } },
+    ]));
+    const found = validateWorkspace(ws, profile).map((p) => `${p.blockId}:${p.key}`);
+    expect(found.sort()).toEqual(['more:problem.percentRange', 'over:problem.colourRange', 'under:problem.colourRange']);
+  });
+
   test('unknown block types in a saved project are detected before loading', () => {
     expect(unknownBlockTypes({ blocks: { blocks: [{ type: 'pico_start', inputs: { DO: { block: { type: 'future_block' } } } }] } })).toEqual(['future_block']);
   });

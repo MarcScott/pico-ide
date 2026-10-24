@@ -165,5 +165,7 @@
   "PICO_ADD_SERVO": "‫Add a servo…‬",
   "PICO_ADD_DOUT": "‫Add a digital output…‬",
   "PICO_ADD_PWMOUT": "‫Add a PWM output…‬",
-  "PICO_ADD_DISPLAY": "‫Add an OLED display…‬"
+  "PICO_ADD_DISPLAY": "‫Add an OLED display…‬",
+  "COLOUR_RGB_TOOLTIP": "‫Make a colour by mixing red, green and blue light. Each one goes from 0 (none) to 255 (as bright as it can be).‬",
+  "COLOUR_BLEND_TOOLTIP": "‫Mix two colours. A ratio of 0 gives colour 1, 100 gives colour 2, and 50 gives half of each.‬"
 }
