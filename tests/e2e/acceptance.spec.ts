@@ -9,7 +9,7 @@
 // put back afterwards, even if a run is interrupted (see protectBoard).
 import { test, expect, type Page } from '@playwright/test';
 import { installSerialBridge, type Bridge } from './serial-bridge';
-import { PORT, connect, consoleOut, newPythonProject, newStarterProject, protectBoard, restoreBoard, run, setEditorText, status, waitForPort, withBoard } from './helpers';
+import { PORT, connect, consoleOut, newPythonProject, newStarterProject, protectBoard, putTestMainPy, restoreBoard, run, setEditorText, status, waitForPort, withBoard } from './helpers';
 
 test.skip(!PORT, 'Set PICO_PORT to run the acceptance tests');
 test.describe.configure({ mode: 'serial' });
@@ -105,6 +105,7 @@ test('AT 10: Stop interrupts a loop and switches off generated outputs', async (
 });
 
 test('AT 08: Run leaves main.py intact; Install to run on power up replaces it with a backup', async ({ page, context }) => {
+  await putTestMainPy();
   const original = await withBoard((fs) => fs.hash('/main.py'));
   await start(page, context);
   await newPythonProject(page, 'Startup test', {

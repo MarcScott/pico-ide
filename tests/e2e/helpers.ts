@@ -98,9 +98,25 @@ export async function restoreBoard(): Promise<void> {
 export const consoleOut = (page: Page) => page.locator('.console-output');
 export const status = (page: Page) => page.locator('.conn-status');
 
+const answering = new WeakSet<Page>();
+
+/**
+ * A new project is set up for an original Pico, so on any other board the IDE
+ * asks which Pico it is (CON 02), after connecting and again after a restart.
+ * Whenever that question is showing, answer with the board it detected.
+ */
+export async function useDetectedBoard(page: Page): Promise<void> {
+  if (answering.has(page)) return;
+  answering.add(page);
+  const dialog = page.getByRole('dialog', { name: 'Which Pico is this?' });
+  await page.addLocatorHandler(dialog, () => dialog.getByRole('button', { name: 'Use this board' }).click());
+}
+
 export async function connect(page: Page): Promise<void> {
+  await useDetectedBoard(page);
   await page.locator('header.toolbar').getByRole('button', { name: 'Connect', exact: true }).click();
   await expect(status(page)).toHaveText(/Pico ready/);
+  await expect(page.getByRole('dialog', { name: 'Which Pico is this?' })).toBeHidden();
 }
 
 export async function run(page: Page): Promise<void> {
@@ -122,6 +138,47 @@ export async function withBoard<T>(fn: (fs: BoardFS, repl: RawRepl) => Promise<T
     }
     await ch.close();
   }
+}
+
+/**
+ * Put the tests' own startup program at /main.py, so a test that looks for one does not
+ * depend on what the Pico already has. Call protectBoard with /main.py first, so that the
+ * Pico's own main.py, or the lack of one, comes back afterwards.
+ */
+export async function putTestMainPy(): Promise<void> {
+  const text = "# Put here by the Pico IDE end-to-end tests; the Pico's own main.py goes back afterwards.\n";
+  await withBoard((fs) => fs.write('/main.py', new TextEncoder().encode(text)));
+}
+
+async function filesUnder(fs: BoardFS, dir: string): Promise<string[]> {
+  const files: string[] = [];
+  for (const e of await fs.list(dir)) files.push(...(e.isDir ? await filesUnder(fs, e.path) : [e.path]));
+  return files;
+}
+
+/**
+ * Protect the given files and folders, all of /lib, and the named libraries however they were
+ * installed (by the IDE, mip or Thonny), then remove the libraries, so a test can install them
+ * on a clean Pico. restoreBoard puts the Pico's own copies back.
+ */
+export async function protectBoardWithoutLibraries(names: string[], files: string[], folders: string[]): Promise<void> {
+  await restoreBoard(); // an earlier run that never put its copies back
+  const isLibrary = (name: string) =>
+    names.some((n) => [n, `${n}.py`, `${n}.mpy`].includes(name) || (name.startsWith(`${n}-`) && name.endsWith('.dist-info')));
+  const found = await withBoard(async (fs) => {
+    if (!(await fs.stat('/lib'))) return { entries: [], files: [] };
+    const entries = (await fs.list('/lib')).filter((e) => isLibrary(e.name));
+    const libFiles: string[] = [];
+    for (const e of entries) libFiles.push(...(e.isDir ? await filesUnder(fs, e.path) : [e.path]));
+    return { entries, files: libFiles };
+  });
+  await protectBoard([...files, '/lib/.pico-ide-packages.json', ...found.files], [...folders, '/lib']);
+  await withBoard(async (fs) => {
+    for (const e of found.entries) {
+      if (e.isDir) await fs.removeTree(e.path);
+      else await fs.remove(e.path);
+    }
+  });
 }
 
 /** Create a new Python project with the given files via the UI. */

@@ -11,10 +11,21 @@ import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { installSerialBridge, type Bridge } from './serial-bridge';
-import { PORT, connect, consoleOut, run, status } from './helpers';
+import { PORT, connect, consoleOut, protectBoardWithoutLibraries, restoreBoard, run, status, withBoard } from './helpers';
+import { identifyBoard } from '../../src/board/identify';
 
 test.skip(!PORT, 'Set PICO_PORT to run the library tests');
 test.describe.configure({ mode: 'serial' });
+
+// AT 04 installs picozero and ssd1306 on a clean Pico. The IDE only offers to remove the
+// libraries it installed itself, so take away any other copies first and put them back after.
+test.beforeAll(async () => {
+  await protectBoardWithoutLibraries(['picozero', 'ssd1306'], [], []);
+});
+
+test.afterAll(async () => {
+  await restoreBoard();
+});
 
 let bridge: Bridge | null = null;
 test.afterEach(async ({ page }) => {
@@ -74,6 +85,7 @@ test('AT 04: install picozero and ssd1306 on a clean Pico and run their examples
 });
 
 test('AT 05: an incompatible package is rejected before anything changes', async ({ page, context }) => {
+  const { version } = await withBoard((_fs, repl) => identifyBoard(repl));
   await start(page, context);
   // The test package is only listed with developer options on.
   await page.getByRole('button', { name: 'More options' }).click();
@@ -83,7 +95,7 @@ test('AT 05: an incompatible package is rejected before anything changes', async
   await page.getByRole('tab', { name: 'Libraries' }).click();
   await card(page, 'ide-test-incompatible').getByRole('button', { name: 'Install' }).click();
   const dialog = page.getByRole('alertdialog', { name: 'This library cannot be installed' });
-  await expect(dialog).toContainText('needs MicroPython 99.0.0 or newer, and this Pico has 1.29.0');
+  await expect(dialog).toContainText(`needs MicroPython 99.0.0 or newer, and this Pico has ${version}`);
   await expect(dialog).toContainText('Nothing on your Pico was changed.');
   await dialog.getByRole('button', { name: 'OK' }).click();
   await expect(card(page, 'ide-test-incompatible')).toContainText('Not on your Pico');
