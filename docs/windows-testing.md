@@ -1,7 +1,8 @@
 # Testing on Windows
 
-Everything so far has been tested on macOS only (see `compatibility-matrix.md`). This is the
-handover for testing and fixing the IDE on a Windows computer. It is written for two readers:
+The IDE was first tested on macOS (see `compatibility-matrix.md`), and the first Windows run is
+under **Issues seen so far**. This is the handover for testing and fixing the IDE on a Windows
+computer. It is written for two readers:
 the person at the Windows computer, and Claude Code running there. Neither the Mac nor the
 Claude sessions on it can see the Windows computer, so everything found here goes back through
 GitHub (see **Reporting back**).
@@ -11,8 +12,65 @@ the page, so neither Playwright nor Claude can click it.
 
 ## Issues seen so far
 
-None written down yet. Add each one here, or as a GitHub issue, with the details listed under
-**Reporting back**.
+Add each one here, or as a GitHub issue, with the details listed under **Reporting back**.
+
+### First run, 28 October 2026
+
+Windows 11 Home 26200 (x64), Chrome 156.0.8078.48 and Edge 156.0.4314.50, Raspberry Pi Pico
+(RP2040) with MicroPython 1.29.0 on COM6. Local build (`npm run dev`) of `fa396fe`, with the two
+fixes below for W 13 and W 14.
+
+Automated, in PowerShell with `PICO_PORT=COM6`: typecheck, `npm test` (106), `npm run build`,
+`npm run test:hardware` (94) and `npx playwright test` (33, plus the firmware test skipped
+because `PICO_FLASH` was not set) all pass.
+
+| Check | Chrome | Edge | Notes |
+| --- | --- | --- | --- |
+| W 01 | Pass | Pass | The chooser listed only the Pico. |
+| W 02 | Pass | Pass | |
+| W 03 | Pass | Pass | |
+| W 04 | Pass | Pass | |
+| W 05 | Pass | Pass | Thonny, then a second tab. |
+| W 06 | Pass | Not run | |
+| W 07 | Pass | Not run | Moved from port 1 to port 2 of the same hub. No chooser, and it stayed COM6 (see 3). |
+| W 08 | Pass | Not run | `café.txt` uploaded, viewed, renamed to `café2.txt` and downloaded byte for byte. |
+| W 09 | Pass | Not run | The Pico's copy keeps CRLF line endings (3 of 3), and MicroPython runs it. |
+| W 10 | Pass | Not run | picozero was already on the Pico from the automated tests, so Remove came first. |
+| W 11 | Pass | Not run | |
+| W 12 | Pass | Not run | Chrome saves `con` and `aux` as `_con.pico.zip` and `_aux.pico.zip`; importing restores the names. |
+| W 13 | Fail, then pass with fix 1 | Not run | |
+| W 14 | Fail, then pass with fix 2 | Not run | |
+| W 15 | Pass | Not run | New local standard account and a fresh Chrome profile. |
+
+1. **Install MicroPython froze on an original Pico (W 13).** Without WinUSB, the PICOBOOT
+   interface has no driver, and Chrome never settles `device.open()` or `claimInterface()` for it.
+   `chrome://device-log` shows the boot ROM arrive but none of its interfaces, and no error. The
+   dialog stayed on "Getting ready…" and could not be closed. Fixed on
+   `fix/windows-picoboot-open-timeout`: each step now gives up after 5 seconds, then the driver
+   message leads and **Save to the Pico's drive instead** is the main button. Installing straight
+   onto a Pico held in BOOTSEL still needs the driver, as expected (**Known problems**, 2).
+2. **Dialog buttons off screen at 150% (W 14).** A 1920 × 1080 laptop at Windows' default 150%
+   gives Chrome about 1280 × 593 CSS pixels. New project, Add a component and Install MicroPython
+   had their main button below the fold. Fixed on `fix/dialog-actions-short-screens`.
+3. **COM numbers.** Windows ties the number to the Pico's USB serial number, so the board kept
+   COM6 in another socket. A different Pico gets a different number.
+4. **Setting up** (not IDE problems):
+   - GitHub Desktop's own Git sets `core.autocrlf=true`, so a clone it made before `.gitattributes`
+     existed has CRLF files. To fix one: `git config core.autocrlf false`, then
+     `git rm --cached -r -q .` and `git reset --hard` with nothing uncommitted.
+   - GitHub Desktop clones into Documents, which OneDrive may sync. Keep the clone outside
+     OneDrive: `node_modules` is large, and moved files keep OneDrive's placeholder marks until
+     they are checked out again.
+   - The Claude Code desktop app ran PowerShell, not Git Bash, so use the PowerShell form of
+     `PICO_PORT`. With only GitHub Desktop installed, `git` is not on the PATH.
+   - `winget install --id OpenJS.NodeJS.22` installs Node 22. Shells that were already open need
+     restarting to find it.
+5. **Found here, but not about Windows:**
+   - Library search covers only the curated catalogue, and "No libraries match your search." does
+     not say so. The tester expected it to search PyPI.
+   - The toolbar's **Export** has the same download icon as **Download** in Files on the Pico, and
+     the tester used it by mistake.
+   - `npm ci` reports one high-severity audit warning.
 
 ## 1. Set up the Windows computer
 
@@ -59,7 +117,8 @@ Plug the Pico in, then either:
   node -e "require('serialport').SerialPort.list().then(l => console.log(l))"
   ```
 
-The number can change when the Pico goes into a different USB socket.
+Windows ties the number to the Pico's serial number, so a Pico usually keeps its number in any
+USB socket. A different Pico gets a different number.
 
 ### Setting PICO_PORT
 
@@ -115,7 +174,7 @@ Pico open, and keep only one IDE tab open.
 | W 09 Files from Windows | **Add from computer**: a `.py` file saved in Notepad (Windows line endings). Run it. | It runs. Note whether the Pico's copy has CRLF line endings. |
 | W 10 Libraries | **Libraries** → **Install** picozero, run a starter that uses it, then **Remove**. | Installed and checked; the program runs; removed. |
 | W 11 Run on power up | **Install to run on power up…** → **Install**. Unplug, then plug into a USB charger or another port with the IDE closed. | The program starts by itself. |
-| W 12 Export and import | **Export to a file**, then **Import from a file…**. Try project names with spaces, accents, and `con` or `aux` (names Windows reserves). | The Windows save dialog appears; the file saves and imports back unchanged. |
+| W 12 Export and import | **Export to a file**, then **Import from a file…**. Try project names with spaces, accents, and `con` or `aux` (names Windows reserves). | The file saves to Downloads (a save dialog appears only if the browser asks where to save) and imports back unchanged. |
 | W 13 Install MicroPython | **More options → Install MicroPython**. | Original Pico or Pico W: the message about the extra driver, and the offer to save the UF2 to the `RPI-RP2` drive, which then works. A Pico 2 should install without a driver. |
 | W 14 Display scaling | Windows **Settings → Display → Scale** at 125% and 150%, on a laptop screen if you have one. | Nothing is cut off or overlapping; the block palette and console stay usable. |
 | W 15 Ordinary user | A standard (non-administrator) Windows account and a new browser profile: repeat W 01 to W 03. | Same as before. No installs or prompts for administrator rights. |

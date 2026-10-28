@@ -3,7 +3,7 @@
 Only combinations listed as **Tested** have passed the checks below. Everything else is expected
 to work but has not been verified and must not be advertised as supported yet.
 
-Last run: 13 October 2026.
+Last run: 13 October 2026 on macOS, 28 October 2026 on Windows (see `windows-testing.md`).
 
 ## Pinned versions
 
@@ -31,8 +31,10 @@ Last run: 13 October 2026.
 | Browser | OS | Status | Notes |
 | --- | --- | --- | --- |
 | Google Chrome 155 | macOS (Apple silicon) | **Tested** (see note) | All automated suites. |
-| Microsoft Edge | Windows, macOS | Not tested | Same Chromium Web Serial implementation. |
-| Google Chrome | Windows, Linux | Not tested | |
+| Google Chrome 156 | Windows 11 (x64) | **Tested** (see note) | All automated suites and manual checks W 01 to W 15. W 13 and W 14 pass only with the fixes on `fix/windows-picoboot-open-timeout` and `fix/dialog-actions-short-screens`. |
+| Microsoft Edge 156 | Windows 11 (x64) | **Tested** | Manual checks W 01 to W 05. |
+| Microsoft Edge | macOS | Not tested | Same Chromium Web Serial implementation. |
+| Google Chrome | Linux | Not tested | |
 | Chrome | ChromeOS | Not tested | Web Serial is available on ChromeOS; managed devices may block it by policy. |
 | Firefox, Safari | any | Not supported | No Web Serial. The IDE says so and explains what to use. |
 
