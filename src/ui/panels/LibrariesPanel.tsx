@@ -54,7 +54,7 @@ export function LibrariesPanel() {
       </ul>
       <div class="panel-actions">
         <Button
-          icon="download"
+          icon="file"
           label={t('lib.pack.export')}
           onClick={async () => {
             const entries = cat.packages.filter((p) => !p.hidden && (p.bundled || storedLibraries.value.has(entryKey(p))));

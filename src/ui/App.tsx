@@ -157,8 +157,8 @@ function Toolbar() {
             { label: t('project.open'), icon: 'folder', onSelect: () => void openProjectsDialog() },
             { label: t('project.import'), icon: 'upload', onSelect: () => void openImportDialog() },
             { label: t('project.rename'), icon: 'edit', onSelect: () => void openRenameProject(), disabled: !p },
-            { label: t('project.export'), icon: 'download', onSelect: () => void exportCurrentProject(), disabled: !p },
-            { label: t('project.exportAll'), icon: 'download', onSelect: () => void exportAllProjects(), disabled: !p && !projectList.value.length },
+            { label: t('project.export'), icon: 'file', onSelect: () => void exportCurrentProject(), disabled: !p },
+            { label: t('project.exportAll'), icon: 'file', onSelect: () => void exportAllProjects(), disabled: !p && !projectList.value.length },
           ]}
         />
         {p && <ModeSwitch p={p} />}
@@ -178,7 +178,7 @@ function Toolbar() {
       </div>
       <div class="toolbar-group">
         <Button icon="pinout" label={t('pinout.button')} title={t('pinout.buttonHint')} onClick={() => void openPinout()} />
-        <Button icon="download" label={t('project.exportShort')} disabled={!p} onClick={() => void exportCurrentProject()} aria-keyshortcuts="Control+Shift+S" />
+        <Button icon="file" label={t('project.exportShort')} disabled={!p} onClick={() => void exportCurrentProject()} aria-keyshortcuts="Control+Shift+S" />
         <Menu
           label={t('menu.more')}
           icon="gear"
@@ -306,7 +306,7 @@ function StatusBar() {
       </span>
       {p && (
         <span class="status-item">
-          <Icon name="download" size={16} />
+          <Icon name="file" size={16} />
           {exported}
         </span>
       )}

@@ -68,10 +68,6 @@ because `PICO_FLASH` was not set) all pass.
    - `winget install --id OpenJS.NodeJS.22` installs Node 22. Shells that were already open need
      restarting to find it.
 5. **Found here, but not about Windows:**
-   - Library search covers only the curated catalogue, and "No libraries match your search." does
-     not say so. The tester expected it to search PyPI.
-   - The toolbar's **Export** has the same download icon as **Download** in Files on the Pico, and
-     the tester used it by mistake.
    - `npm ci` reports one high-severity audit warning.
 
 ## 1. Set up the Windows computer
