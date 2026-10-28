@@ -67,8 +67,6 @@ because `PICO_FLASH` was not set) all pass.
      `PICO_PORT`. With only GitHub Desktop installed, `git` is not on the PATH.
    - `winget install --id OpenJS.NodeJS.22` installs Node 22. Shells that were already open need
      restarting to find it.
-5. **Found here, but not about Windows:**
-   - `npm ci` reports one high-severity audit warning.
 
 ## 1. Set up the Windows computer
 
