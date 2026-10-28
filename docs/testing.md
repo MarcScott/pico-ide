@@ -76,16 +76,16 @@ also the quickest way to get a Pico out of BOOTSEL mode after an interrupted tes
 
 | Check | Why it cannot be automated here |
 | --- | --- |
-| Real port chooser on each browser and OS (AT 01) | Browser UI outside the page |
+| Real port chooser on each browser and OS (AT 01). Done on Windows 11 in Chrome and Edge. | Browser UI outside the page |
 | Permission denied by policy on a managed browser (AT 01, DEP 04) | Needs a managed profile |
 | Physical behaviour of each Core component (QUAL 02) | Needs the parts wired up and a person watching |
 | OLED display blocks on a real SSD1306, 128 × 64 and 128 × 32 (QUAL 02) | Needs a display wired up and a person looking at it |
-| Installing MicroPython on Windows, on a Pico 2, and from a Pico held in BOOTSEL (D 09) | Tested on macOS with an original Pico that was already connected |
-| Saving MicroPython onto the BOOTSEL drive (D 09 fallback) | The browser's save dialog is outside the page |
-| Power cycle by unplugging (AT 08, AT 09) | Tests use `machine.reset()` and closing the port instead |
+| Installing MicroPython on a Pico 2, and from a Pico held in BOOTSEL on macOS (D 09). Done on Windows 11 with an original Pico, which needs the drive. | Tested on macOS with an original Pico that was already connected |
+| Saving MicroPython onto the BOOTSEL drive (D 09 fallback). Done on Windows 11 in Chrome. | The browser's save dialog is outside the page |
+| Power cycle by unplugging (AT 08, AT 09). AT 08 done on Windows 11. | Tests use `machine.reset()` and closing the port instead |
 | Screen reader pass (AT 12, UX 03) | Needs VoiceOver/NVDA and a person |
 | Child usability evaluation (AT 17) | Needs representative children |
-| Standard non-administrator user, fresh profile (AT 14) | Tests use a fresh Chrome profile on an admin account |
+| Standard non-administrator user, fresh profile (AT 14). Done on Windows 11 in Chrome. | Tests use a fresh Chrome profile on an admin account |
 
 ## Quick manual check in Chrome
 
