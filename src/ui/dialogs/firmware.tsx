@@ -41,7 +41,9 @@ type Stage =
   | { kind: 'reconnecting' }
   | { kind: 'done'; connected: boolean }
   | { kind: 'drive' }
-  | { kind: 'error'; code: FlashErrorCode | 'program-wont-stop'; detail: string };
+  | { kind: 'error'; code: ErrorCode; detail: string };
+
+type ErrorCode = FlashErrorCode | 'program-wont-stop';
 
 export function openFirmwareGuide(): Promise<void> {
   return showDialog<void>((close) => <FirmwareDialog close={close} />);
@@ -64,11 +66,19 @@ function FirmwareDialog({ close }: { close: () => void }) {
   const connected = connection.isConnected.value;
   const busy = ['restarting', 'installing', 'reconnecting'].includes(stage.kind);
   const canInstall = webUsbAvailable() && !!fw?.asset;
+  const canSaveToDrive = driveSaveAvailable() && !!fw?.asset;
+
+  // Without an extra driver, Windows cannot open an original Pico or Pico W in
+  // install mode. Say that rather than blame another program.
+  const needsDriver = (code: ErrorCode) => code === 'cannot-open' && /Windows/.test(navigator.userAgent) && PROFILES[board].chip === 'RP2040';
+  const errorText = (code: ErrorCode) => t(needsDriver(code) ? 'firmware.err.windowsDriver' : `firmware.err.${code}`);
+  // Trying again cannot work without the driver, so offer the drive first.
+  const driveFirst = stage.kind === 'error' && needsDriver(stage.code) && canSaveToDrive;
 
   const fail = (err: unknown) => {
     const code = err instanceof FlashError ? err.code : isTransportError(err, 'program-wont-stop') ? 'program-wont-stop' : 'failed';
     const detail = String((err as Error)?.message ?? err);
-    consoleModel.notice(t('firmware.console.failed', { reason: t(`firmware.err.${code}`) }), 'error');
+    consoleModel.notice(t('firmware.console.failed', { reason: errorText(code) }), 'error');
     setStage({ kind: 'error', code, detail });
   };
 
@@ -206,15 +216,15 @@ function FirmwareDialog({ close }: { close: () => void }) {
 
       {stage.kind === 'error' && (
         <>
-          <Notice kind="error">{t(`firmware.err.${stage.code}`)}</Notice>
-          {stage.code === 'cannot-open' && /Windows/.test(navigator.userAgent) && PROFILES[board].chip === 'RP2040' && <p>{t('firmware.err.windowsDriver')}</p>}
+          <Notice kind="error">{errorText(stage.code)}</Notice>
           <details>
             <summary>{t('firmware.err.details')}</summary>
             <pre dir="ltr" class="small">{stage.detail}</pre>
           </details>
           <div class="card-actions">
-            <Button variant="primary" icon="restart" label={t('firmware.tryAgain')} onClick={() => setStage({ kind: 'choose' })} />
-            {driveSaveAvailable() && fw?.asset && <Button icon="download" label={t('firmware.drive.instead')} onClick={() => setStage({ kind: 'drive' })} />}
+            {driveFirst && <Button variant="primary" icon="download" label={t('firmware.drive.instead')} onClick={() => setStage({ kind: 'drive' })} />}
+            <Button variant={driveFirst ? 'plain' : 'primary'} icon="restart" label={t('firmware.tryAgain')} onClick={() => setStage({ kind: 'choose' })} />
+            {canSaveToDrive && !driveFirst && <Button icon="download" label={t('firmware.drive.instead')} onClick={() => setStage({ kind: 'drive' })} />}
           </div>
           <ManualSteps info={info} board={board} />
         </>
