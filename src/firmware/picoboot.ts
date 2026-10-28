@@ -80,15 +80,20 @@ export class Picoboot {
     private readonly epIn: number,
   ) {}
 
-  /** Open a boot ROM device and claim its PICOBOOT interface. */
+  /**
+   * Open a boot ROM device and claim its PICOBOOT interface. On Windows,
+   * Chrome waits for ever, instead of failing, to open or claim an interface
+   * with no driver (an original Pico without WinUSB), so each step has a limit.
+   */
   static async open(device: USBDevice): Promise<Picoboot> {
     const chip = chipOf(device);
     if (!chip) throw new FlashError('cannot-open', 'Not a Pico in BOOTSEL mode');
+    const stuck = () => new FlashError('cannot-open', 'The Pico did not answer when it was opened');
     try {
-      if (!device.opened) await device.open();
-      if (device.configuration === null) await device.selectConfiguration(1);
+      if (!device.opened) await settle(device.open(), stuck);
+      if (device.configuration === null) await settle(device.selectConfiguration(1), stuck);
     } catch (err) {
-      throw new FlashError('cannot-open', describe(err));
+      throw err instanceof FlashError ? err : new FlashError('cannot-open', describe(err));
     }
     const found = device.configuration?.interfaces.find((i) => i.alternates.some((a) => a.interfaceClass === 0xff));
     const alt = found?.alternates.find((a) => a.interfaceClass === 0xff);
@@ -99,8 +104,13 @@ export class Picoboot {
       throw new FlashError('cannot-open', 'The boot ROM has no PICOBOOT interface');
     }
     try {
-      await device.claimInterface(found.interfaceNumber);
+      await settle(device.claimInterface(found.interfaceNumber), stuck);
     } catch (err) {
+      if (err instanceof FlashError) {
+        // Closing can wait for ever too, so do not wait for it.
+        void device.close().catch(() => undefined);
+        throw err;
+      }
       await device.close().catch(() => undefined);
       throw new FlashError('cannot-open', describe(err));
     }
@@ -120,15 +130,19 @@ export class Picoboot {
 
   /** Clear a stalled command so the next one starts cleanly. */
   private async resetInterface(): Promise<void> {
-    await this.device
-      .controlTransferOut({ requestType: 'vendor', recipient: 'interface', request: IF_RESET, value: 0, index: this.iface })
-      .catch(() => undefined);
+    await settle(
+      this.device.controlTransferOut({ requestType: 'vendor', recipient: 'interface', request: IF_RESET, value: 0, index: this.iface }),
+      () => new FlashError('timeout', 'The Pico stopped answering'),
+    ).catch(() => undefined);
   }
 
   /** Status of the last command, for error messages. */
   private async status(): Promise<string> {
     try {
-      const r = await this.device.controlTransferIn({ requestType: 'vendor', recipient: 'interface', request: IF_CMD_STATUS, value: 0, index: this.iface }, 16);
+      const r = await settle(
+        this.device.controlTransferIn({ requestType: 'vendor', recipient: 'interface', request: IF_CMD_STATUS, value: 0, index: this.iface }, 16),
+        () => new FlashError('timeout', 'The Pico stopped answering'),
+      );
       if (!r.data || r.data.byteLength < 9) return '';
       return `status ${r.data.getUint32(4, true)} for command 0x${r.data.getUint8(8).toString(16)}`;
     } catch {
@@ -177,17 +191,9 @@ export class Picoboot {
 
   /** Fail when a transfer stalls, and give up when the Pico stops answering. */
   private async expect<T extends USBOutTransferResult | USBInTransferResult>(transfer: Promise<T>): Promise<T> {
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    const timeout = new Promise<never>((_, reject) => {
-      timer = setTimeout(() => reject(new FlashError('timeout', 'The Pico stopped answering')), TIMEOUT_MS);
-    });
-    try {
-      const r = await Promise.race([transfer, timeout]);
-      if (r.status !== 'ok') throw new FlashError('failed', `USB transfer ${r.status}`);
-      return r;
-    } finally {
-      clearTimeout(timer);
-    }
+    const r = await settle(transfer, () => new FlashError('timeout', 'The Pico stopped answering'));
+    if (r.status !== 'ok') throw new FlashError('failed', `USB transfer ${r.status}`);
+    return r;
   }
 
   /** Stop the BOOTSEL drive taking writes while the IDE installs, and hide it. */
@@ -263,6 +269,19 @@ function sameBytes(a: Uint8Array, b: Uint8Array): boolean {
   if (a.length !== b.length) return false;
   for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return false;
   return true;
+}
+
+/** Wait for a WebUSB call, but give up with `error` after TIMEOUT_MS. */
+async function settle<T>(call: Promise<T>, error: () => FlashError): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(error()), TIMEOUT_MS);
+  });
+  try {
+    return await Promise.race([call, timeout]);
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 function describe(err: unknown): string {

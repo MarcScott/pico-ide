@@ -7,7 +7,7 @@
 // UF2 reading and PICOBOOT flashing against a simulated boot ROM. The real
 // boot ROM is exercised by tests/scripts/picoboot-probe.ts.
 
-import { describe, expect, test } from 'vitest';
+import { describe, expect, test, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { FAMILY, FLASH_BASE, SECTOR_SIZE, Uf2Error, parseUf2, type Chip } from '../../src/firmware/uf2';
@@ -201,5 +201,19 @@ describe('PICOBOOT flashing (D 09)', () => {
 
   test('refuses a device that is not a Pico boot ROM', async () => {
     await expect(open(new FakeBootrom(0x0005))).rejects.toMatchObject({ code: 'cannot-open' });
+  });
+
+  // Chrome on Windows never settles these for an interface with no driver.
+  test.each(['open', 'claimInterface'] as const)('gives up when %s never finishes', async (step) => {
+    vi.useFakeTimers();
+    try {
+      const fake = new FakeBootrom(BOOTROM_PRODUCT.RP2040);
+      fake[step] = () => new Promise<never>(() => {});
+      const result = expect(open(fake)).rejects.toMatchObject({ code: 'cannot-open' });
+      await vi.advanceTimersByTimeAsync(5000);
+      await result;
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
