@@ -1,0 +1,2 @@
+# Keep LF line endings on every system, including Windows checkouts (docs/windows-testing.md).
+* text=auto eol=lf

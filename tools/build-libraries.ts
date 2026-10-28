@@ -17,10 +17,11 @@
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { applyRecipe, readDistribution, type RecipeFile } from '../src/packages/extract';
 import { CATALOGUE_FORMAT, type Catalogue, type CatalogueEntry } from '../src/packages/catalogue';
 
-const root = new URL('..', import.meta.url).pathname;
+const root = fileURLToPath(new URL('..', import.meta.url));
 const recipesDir = join(root, 'libraries/recipes');
 const cacheDir = join(root, 'libraries/cache');
 const outDir = join(root, 'public/libraries');
