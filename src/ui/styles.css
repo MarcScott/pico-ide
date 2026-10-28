@@ -812,7 +812,12 @@ legend {
   margin-block-start: 0.4rem;
 }
 
+/* Keep a form's buttons in view when it is taller than the screen, as on
+   a 1080p laptop at 150% scale. */
 .dialog-body .dialog-actions {
+  position: sticky;
+  inset-block-end: -1rem;
+  z-index: 1;
   margin-inline: -1.1rem;
   margin-block-end: -1rem;
 }
@@ -977,6 +982,11 @@ legend {
   max-inline-size: 100%;
   block-size: auto;
   font-family: var(--sans);
+}
+
+/* Only there to show where BOOTSEL is, so it must not push the steps off screen. */
+.bootsel-diagram svg {
+  max-block-size: 45vh;
 }
 
 .pinout {
