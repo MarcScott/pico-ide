@@ -143,7 +143,12 @@ function FirmwareDialog({ close }: { close: () => void }) {
       <Button variant="primary" label={t('common.done')} onClick={() => close()} />
     </>
   ) : (
-    <Button label={t('common.close')} onClick={() => close()} />
+    <>
+      <Button label={t('common.close')} onClick={() => close()} />
+      {stage.kind === 'choose' && canInstall && (
+        <Button variant="primary" icon="chip" label={t('firmware.install', { version, board: name })} onClick={() => void start()} />
+      )}
+    </>
   );
 
   return (
@@ -160,12 +165,13 @@ function FirmwareDialog({ close }: { close: () => void }) {
               ) : (
                 <>
                   <p>{t('firmware.step.bootsel')}</p>
-                  <PicoDiagram bootsel board={board} title={t('firmware.diagram')} />
+                  <div class="bootsel-diagram">
+                    <PicoDiagram bootsel board={board} title={t('firmware.diagram')} />
+                  </div>
                   <p>{t('firmware.auto.choose')}</p>
                 </>
               )}
               <p class="muted">{t('firmware.auto.keeps')}</p>
-              <Button variant="primary" icon="chip" label={t('firmware.install', { version, board: name })} onClick={() => void start()} />
             </>
           ) : (
             info && <Notice kind="info">{t('firmware.auto.unavailable')}</Notice>
@@ -203,7 +209,9 @@ function FirmwareDialog({ close }: { close: () => void }) {
           <ol class="steps steps-large">
             <li>
               <p>{t('firmware.step.bootsel')}</p>
-              <PicoDiagram bootsel board={board} title={t('firmware.diagram')} />
+              <div class="bootsel-diagram">
+                <PicoDiagram bootsel board={board} title={t('firmware.diagram')} />
+              </div>
             </li>
             <li>
               <p>{t('firmware.drive.choose', { drive: fw?.drive ?? 'RPI-RP2' })}</p>
