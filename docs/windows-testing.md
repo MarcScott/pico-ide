@@ -45,13 +45,15 @@ because `PICO_FLASH` was not set) all pass.
 1. **Install MicroPython froze on an original Pico (W 13).** Without WinUSB, the PICOBOOT
    interface has no driver, and Chrome never settles `device.open()` or `claimInterface()` for it.
    `chrome://device-log` shows the boot ROM arrive but none of its interfaces, and no error. The
-   dialog stayed on "Getting ready…" and could not be closed. Fixed on
-   `fix/windows-picoboot-open-timeout`: each step now gives up after 5 seconds, then the driver
-   message leads and **Save to the Pico's drive instead** is the main button. Installing straight
+   dialog stayed on "Getting ready…" and could not be closed. Fixed in
+   [#21](https://github.com/raspberrypilearning/pico-ide/pull/21): each step now gives up after
+   5 seconds, then the driver message leads and **Save to the Pico's drive instead** is the main
+   button. Installing straight
    onto a Pico held in BOOTSEL still needs the driver, as expected (**Known problems**, 2).
 2. **Dialog buttons off screen at 150% (W 14).** A 1920 × 1080 laptop at Windows' default 150%
    gives Chrome about 1280 × 593 CSS pixels. New project, Add a component and Install MicroPython
-   had their main button below the fold. Fixed on `fix/dialog-actions-short-screens`.
+   had their main button below the fold. Fixed in
+   [#22](https://github.com/raspberrypilearning/pico-ide/pull/22).
 3. **COM numbers.** Windows ties the number to the Pico's USB serial number, so the board kept
    COM6 in another socket. A different Pico gets a different number.
 4. **Setting up** (not IDE problems):
@@ -79,13 +81,15 @@ binaries for the test tools may be missing there (see **Known problems**).
 
 Install:
 
-- **Git for Windows** (git-scm.com). Claude Code uses it as well, because its shell commands
-  normally run in Git Bash.
-- **Node.js 22** (nodejs.org), the version CI uses.
+- **Git for Windows** (git-scm.com), so that `git` works in PowerShell. GitHub Desktop on its
+  own does not put `git` on the PATH.
+- **Node.js 22**, the version CI uses: from nodejs.org, or `winget install --id OpenJS.NodeJS.22`.
+  Restart any shell that was already open.
 - **Google Chrome**. Edge is already installed.
 - **Claude Code**: the desktop app, or in PowerShell `irm https://claude.ai/install.ps1 | iex`.
-  Run it on Windows itself, **not in WSL**. WSL cannot see the Pico's COM port without USB
-  passthrough, and Playwright there would test a Linux Chrome, not the Windows one.
+  The desktop app runs its commands in PowerShell. Run it on Windows itself, **not in WSL**.
+  WSL cannot see the Pico's COM port without USB passthrough, and Playwright there would test a
+  Linux Chrome, not the Windows one.
 - Optional, for comparison: **Thonny**. Also useful for the "port in use" check.
 
 Get the code. The repository is private, so the GitHub account needs access to
@@ -100,7 +104,8 @@ npm run assets
 
 `core.autocrlf=false` keeps the files as they are (LF line endings) and does not convert them to
 Windows ones (CRLF). `.gitattributes` asks for the same thing. The setting is there as well in
-case Git was installed with "Checkout Windows-style".
+case Git was installed with "Checkout Windows-style", or the clone is made by GitHub Desktop,
+whose own Git converts (see **Issues seen so far**, 4).
 
 `npm run assets` downloads the pinned libraries and MicroPython firmware into `libraries/cache`
 and checks their hashes, so the first run needs the internet. `npm run dev`, `npm test` and
@@ -127,8 +132,8 @@ On Windows:
 
 | Shell | Form |
 | --- | --- |
-| PowerShell (a person) | `$env:PICO_PORT = 'COM3'; npm run test:hardware` |
-| Git Bash (Claude Code's shell) | `PICO_PORT=COM3 npm run test:hardware` |
+| PowerShell (a person, and the Claude Code desktop app) | `$env:PICO_PORT = 'COM3'; npm run test:hardware` |
+| Git Bash | `PICO_PORT=COM3 npm run test:hardware` |
 
 ## 2. Look after the Pico's files
 
@@ -191,20 +196,23 @@ Record the results in a table like this one, and copy it into the PR or issue:
 
 ## 4. Automated tests (Claude Code on Windows)
 
-Run in this order, and stop at the first layer that fails:
+Run in this order, and stop at the first layer that fails. These are in PowerShell; in Git Bash,
+put `PICO_PORT=COM3` in front of the command instead.
 
-```bash
+```powershell
 npm run typecheck
 npm test
 npm run build
-PICO_PORT=COM3 npm run test:hardware
+$env:PICO_PORT = 'COM3'
+npm run test:hardware
 ```
 
 End-to-end, with the dev server (`npm run dev`, port 5173) and, for the offline tests, the
 production build (`npm run build && npm run preview`, port 4173) running in other terminals:
 
-```bash
-PICO_PORT=COM3 npx playwright test
+```powershell
+$env:PICO_PORT = 'COM3'
+npx playwright test
 ```
 
 Points to bear in mind:

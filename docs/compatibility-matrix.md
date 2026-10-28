@@ -31,7 +31,7 @@ Last run: 13 October 2026 on macOS, 28 October 2026 on Windows (see `windows-tes
 | Browser | OS | Status | Notes |
 | --- | --- | --- | --- |
 | Google Chrome 155 | macOS (Apple silicon) | **Tested** (see note) | All automated suites. |
-| Google Chrome 156 | Windows 11 (x64) | **Tested** (see note) | All automated suites and manual checks W 01 to W 15. W 13 and W 14 pass only with the fixes on `fix/windows-picoboot-open-timeout` and `fix/dialog-actions-short-screens`. |
+| Google Chrome 156 | Windows 11 (x64) | **Tested** (see note) | All automated suites and manual checks W 01 to W 15. W 13 and W 14 pass with the fixes in [#21](https://github.com/raspberrypilearning/pico-ide/pull/21) and [#22](https://github.com/raspberrypilearning/pico-ide/pull/22). |
 | Microsoft Edge 156 | Windows 11 (x64) | **Tested** | Manual checks W 01 to W 05. |
 | Microsoft Edge | macOS | Not tested | Same Chromium Web Serial implementation. |
 | Google Chrome | Linux | Not tested | |
