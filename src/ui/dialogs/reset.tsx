@@ -51,7 +51,7 @@ function ResetDialog({ close }: { close: () => void }) {
       <Notice kind="warning">{t('reset.warning', { count: projectList.value.length })}</Notice>
       <p>{t('reset.exportFirst')}</p>
       <Button
-        icon="download"
+        icon="file"
         label={t('reset.exportAll')}
         onClick={async () => {
           await exportAllProjects();

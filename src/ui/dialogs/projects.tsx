@@ -187,7 +187,7 @@ function ProjectRow({ p, current, close }: { p: Project; current: boolean; close
         <Button variant="quiet" icon="copy" label={t('project.duplicate')} onClick={() => void duplicateProject(p.id)} />
         <Button
           variant="quiet"
-          icon="download"
+          icon="file"
           label={t('project.exportShort')}
           onClick={async () => {
             await saveNow();
