@@ -21,6 +21,32 @@ variables, helpers, functions, event handlers, then the "when the program starts
 Pins are chosen from a dropdown that shows both numbers, for example **GP15 · pin 20**: the GP
 number is what MicroPython uses, the pin number is the physical header position.
 
+## Suggested pins
+
+The Add dialog suggests a free pin for each connection, from the component's `preferred` list in
+`src/blocks/components.ts`. Where a [Skill Bricks](https://raspberrypifoundation.github.io/skills-bricks/)
+card shows the part, the card's pin comes first. Children copy a card's picture exactly, so a
+suggestion that differs from the card gives them a program that drives nothing. Every card has a
+pin of its own, so parts copied from several cards onto one board do not clash. If the card's pin
+is already used, the dialog moves down the list. A setup block offered in Detect or Do for a
+component that has lost its own takes the first pin in each list.
+
+| Part | Card pin on the Pico |
+| --- | --- |
+| Button | GP10 |
+| Switch | GP6 (toggle switch), then GP8 (tilt switch) |
+| Digital input | GP18 (line sensor) |
+| Motion sensor (AM312 or HC-SR501 PIR) | GP16 |
+| Potentiometer | GP26 |
+| Light sensor (LDR) | GP27 |
+| Distance sensor | trigger GP20, echo GP21 |
+| LED | GP11 |
+| RGB LED | red GP3, green GP4, blue GP5 |
+| Buzzer, speaker | GP9 (the cards share it; a project with both gets another pin for the second) |
+| Servo | GP7 |
+
+Parts without a card (digital and PWM outputs, OLED display) keep their own suggestions.
+
 ## Program structure
 
 | Block | Category | Generates | Notes |
@@ -40,11 +66,16 @@ number is what MicroPython uses, the pin number is the physical header position.
 | switch *name* on pin *P* | `Switch(P)` | GP pin | Pull-up, 20 ms debounce. |
 | *switch* is closed / open | `.is_closed` / `.is_open` | → Boolean | |
 | when *switch* is closed / opened | `.when_closed` / `.when_opened` | statement input | As button events. |
+| motion sensor *name* on pin *P* | `MotionSensor(P)` | GP pin | A PIR sensor: the small AM312 (VCC from 3V3) or the bigger HC-SR501 (VCC from VBUS, 5 V). Both give a 3.3 V output, so no divider is needed. Pull-down, 1 s debounce (picozero's defaults). OUT stays high for a while after movement: about 2 s on the AM312, set by a dial on the HC-SR501. Both need about a minute to settle after power-up. |
+| *sensor* detects motion / no motion | `.motion_detected` / `.motion_not_detected` | → Boolean | |
+| when *sensor* detects motion / no motion | `.when_motion` / `.when_no_motion` | statement input | As button events. A change less than 1 s after the last one runs no handler. |
 | digital input *name* on pin *P* (connects to 3V3 / GND) | `DigitalInputDevice(P, pull_up=False/True)` | GP pin, wiring choice | "connects to 3V3" = pull-down, active high; "connects to GND" = pull-up, active low. |
 | *input* is active / inactive | `.is_active` / `.is_inactive` | → Boolean | |
 | when *input* becomes active / inactive | `.when_activated` / `.when_deactivated` | statement input | As button events. |
 | potentiometer *name* on pin *P* | `Potentiometer(P)` | GP26, GP27 or GP28 only (ADC) | Other pins are refused in the dialog and reported if typed into a project. |
 | *dial* percent / value 0 to 1 / voltage | `round(d.value * 100)` / `d.value` / `d.voltage` | → Number | percent: 0–100 integer; value: 0.0–1.0; voltage: 0–3.3 V (`value * 3.3`). |
+| light sensor *name* on pin *P* | `AnalogInputDevice(P)` | GP26, GP27 or GP28 only (ADC) | An LDR from 3V3 to the pin, and 10 kΩ from the pin to AGND, as on the LDR card. picozero 0.6.1 has no light sensor class, so this is its general analogue input, as the card uses. Other pins are refused in the dialog and reported if typed into a project. |
+| *sensor* light level % | `round(s.value * 100)` | → Number | 0 in the dark to 100 in bright light, a whole number like the dial's percent. `value` (0–1) and `voltage` are there in Python. |
 | chip temperature °C | `round(pico_temp_sensor.temp, 1)` | → Number, °C | Temperature of the RP2040/RP2350 die, not the room; labelled "chip temperature" (DEV 03). One decimal place. |
 | distance sensor *name* trigger *T* echo *E* up to *M* cm | `DistanceSensor(echo=E, trigger=T, max_distance=M/100)` | two GP pins; M: 2–400, default 100 cm | cm in the block → metres for picozero. Readings beyond M are reported as M. |
 | *sensor* distance cm | helper `distance_cm(sensor)` | → Number or `None` | `sensor.distance * 100`, one decimal place. **No echo gives `None`, never 0** (DEV 02). |
@@ -187,7 +218,7 @@ Errors stop Run; warnings are shown on the block and in the Problems list but al
 | Check | Severity |
 | --- | --- |
 | Pin not on the selected board's header | error |
-| Dial on a non-ADC pin | error |
+| Dial or light sensor on a non-ADC pin | error |
 | Two components on one pin, or one component using a pin twice | error |
 | Two PWM components on pins that share a PWM channel (for example GP0 and GP16 are both channel 0A) | error |
 | A component set up twice | error |

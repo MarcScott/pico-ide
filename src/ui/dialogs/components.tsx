@@ -65,7 +65,7 @@ function i2cBusesInUse(ws: Blockly.Workspace): Map<number, { name: string; sda: 
 }
 
 /** First free pin for each role. SDA and SCL are chosen as a free pair on one I2C bus. */
-function initialPins(type: ComponentType, profile: BoardProfile, used: Map<number, string>): Record<string, number> {
+export function initialPins(type: ComponentType, profile: BoardProfile, used: Map<number, string>): Record<string, number> {
   const chosen: Record<string, number> = {};
   const taken = new Set(used.keys());
   const sda = type.pins.find((r) => r.kind === 'sda');

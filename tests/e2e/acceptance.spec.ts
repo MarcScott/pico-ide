@@ -157,7 +157,7 @@ test('AT 11: pin conflicts, name conflicts and empty inputs are reported; missin
   const np = page.getByRole('dialog', { name: 'New project' });
   await np.getByLabel('Project name').fill('Validation');
   await np.getByRole('button', { name: 'Create project' }).click();
-  // Add an LED on GP15, then try a button on the same pin and the same name.
+  // Add an LED (on GP11, the LED card's pin), then try a button on the same pin and the same name.
   await page.getByRole('button', { name: 'Add a component' }).click();
   await page.getByRole('menuitem', { name: 'LED', exact: true }).click();
   let d = page.getByRole('dialog', { name: 'Add an LED' });
@@ -166,10 +166,10 @@ test('AT 11: pin conflicts, name conflicts and empty inputs are reported; missin
   await page.getByRole('menuitem', { name: 'Button', exact: true }).click();
   d = page.getByRole('dialog', { name: 'Add a button' });
   await d.getByRole('textbox', { name: 'Name' }).fill('led1');
-  await d.getByRole('combobox', { name: 'Pin' }).selectOption('15');
+  await d.getByRole('combobox', { name: 'Pin' }).selectOption('11');
   await d.getByRole('button', { name: 'Add' }).click();
   await expect(d).toContainText('There is already something called led1');
-  await expect(d).toContainText('GP15 is already used by led1');
+  await expect(d).toContainText('GP11 is already used by led1');
   await d.getByRole('textbox', { name: 'Name' }).fill('dist');
   await d.getByRole('button', { name: 'Cancel' }).click();
   // A distance sensor with nothing attached gives "no reading", not 0.

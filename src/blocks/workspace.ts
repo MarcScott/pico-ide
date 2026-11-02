@@ -216,8 +216,10 @@ const USE_BLOCKS: Record<string, (id: string, setup?: Blockly.Block) => FlyoutIt
     blockItem('pico_button_is', id),
   ],
   switch: (id) => [blockItem('pico_event_switch', id), blockItem('pico_switch_is', id)],
+  motion: (id) => [blockItem('pico_event_motion', id, { fields: { EVENT: 'motion' } }), blockItem('pico_motion_is', id)],
   din: (id) => [blockItem('pico_event_din', id), blockItem('pico_din_is', id)],
   pot: (id) => [blockItem('pico_pot_read', id)],
+  light: (id) => [blockItem('pico_light_level', id)],
   distance: (id) => [blockItem('pico_distance_cm', id), blockItem('pico_distance_valid', id)],
   led: (id) => [
     blockItem('pico_output_onoff', id),
@@ -300,7 +302,7 @@ function componentSection(ws: Blockly.Workspace, type: ComponentType, setups: Ma
     if (!setups.has(v.getId())) {
       items.push({ kind: 'label', text: Blockly.Msg['PICO_LABEL_NEEDS_SETUP'].replace('%1', v.getName()) });
       const fields: Record<string, unknown> = { COMPONENT: { id: v.getId() } };
-      type.pins.forEach((p, i) => (fields[p.field] = String(defaultPin(p, i))));
+      for (const p of type.pins) fields[p.field] = String(defaultPin(p));
       items.push({ kind: 'block', type: type.setupBlock, fields });
     }
   }

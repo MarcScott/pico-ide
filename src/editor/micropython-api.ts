@@ -40,7 +40,7 @@ const MODULES = mod(
 
 const PICOZERO = [
   ...cls(
-    'LED DigitalLED PWMLED RGBLED Buzzer PWMBuzzer Speaker Servo Motor Robot Stepper DigitalOutputDevice PWMOutputDevice Button Switch DigitalInputDevice MotionSensor TouchSensor Potentiometer Pot TemperatureSensor DistanceSensor',
+    'LED DigitalLED PWMLED RGBLED Buzzer PWMBuzzer Speaker Servo Motor Robot Stepper DigitalOutputDevice PWMOutputDevice Button Switch DigitalInputDevice MotionSensor TouchSensor AnalogInputDevice Potentiometer Pot TemperatureSensor DistanceSensor',
     'picozero',
   ),
   ...val('pico_led pico_temp_sensor', 'picozero'),
