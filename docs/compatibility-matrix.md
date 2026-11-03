@@ -58,7 +58,7 @@ The chooser itself still needs a manual check on each browser (see `testing.md`)
 | Incompatible package rejected before any change | Pass |
 | Generated code for every standard Blockly block | Pass (73 programs) |
 | Generated code for every Core component block, nothing attached | Pass (9 programs) |
-| Generated code for the motion sensor and light sensor blocks, nothing attached | Not yet run |
+| Generated code for the motion sensor and light sensor blocks, nothing attached, 3 November 2026 | Pass (2 programs) |
 | Generated code for every OLED display block, on a stand-in display (real `framebuf` drawing, real `I2C` bus and pins), 14 October 2026 | Pass (2 programs) |
 | Display blocks with micropython-ssd1306 and no display: stops at the setup block with an I2C `OSError`, explained as a wiring problem, 14 October 2026 | Pass |
 | Event program keeps running; Stop switches outputs off | Pass |

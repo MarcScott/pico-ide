@@ -106,7 +106,7 @@ micropython-ssd1306 0.3 library (see `block-reference.md`). Its coverage, kept i
 
 On a Raspberry Pi Pico (RP2040) with MicroPython 1.29.0 and picozero 0.6.1, the generated code for
 every Core block above was run with nothing attached to the pins (see `COMPONENT_CASES` in
-`tests/fixtures/block-cases.ts`). The motion and light sensor cases there have not been run on a
-Pico yet. This proves the picozero calls work on the firmware; it does not
+`tests/fixtures/block-cases.ts`). The motion and light sensor cases there were first run on
+3 November 2026. This proves the picozero calls work on the firmware; it does not
 check the physical effect (light, sound, movement), which needs the components wired up — see
 `compatibility-matrix.md`.
