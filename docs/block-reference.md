@@ -60,7 +60,7 @@ Parts without a card (digital and PWM outputs, OLED display) keep their own sugg
 
 | Block | picozero | Inputs and output | Conversion and notes |
 | --- | --- | --- | --- |
-| button *name* on pin *P* | `Button(P)` | GP pin (any header pin) | Internal pull-up, 20 ms debounce. Wire button between the pin and GND. |
+| button *name* on pin *P* | `Button(P)` | GP pin (any header pin) | Internal pull-up, 20 ms debounce. The button goes across the breadboard's centre gap, with the pin and GND wires on the two legs on one side of the gap. |
 | *button* is pressed / released | `.is_pressed` / `.is_released` | → Boolean | |
 | when *button* is pressed / released | `.when_pressed` / `.when_released` = handler | statement input | Handler runs via `micropython.schedule` between other statements. The program keeps running after the start stack so events can fire (BLK 08). One action with nothing to fill in (turn on or off, toggle, a servo preset, stop, or one of your own functions without inputs) is linked directly, as in picozero's examples: `button.when_pressed = led.on`. Anything else becomes a function, `def button_pressed():`. |
 | switch *name* on pin *P* | `Switch(P)` | GP pin | Pull-up, 20 ms debounce. A toggle switch has its middle leg (COM) on the pin and one side leg on GND; a tilt switch has one leg on each, either way round. |
@@ -89,11 +89,11 @@ Parts without a card (digital and PWM outputs, OLED display) keep their own sugg
 | toggle onboard LED | `pico_led.toggle()` | | |
 | blink onboard LED *n* times, on *a* s, off *b* s | `pico_led.blink(on_time=a, off_time=b, n=n, wait=True)` | n default 3; a, b default 0.5 s | Waits until finished. n below 1 becomes 1 (picozero would blink forever for 0). |
 | onboard LED is on | `pico_led.is_active` | → Boolean | |
-| LED *name* on pin *P* | `LED(P)` (a `PWMLED`) | GP pin | Uses a PWM channel. Wire pin → 220 Ω → long leg, short leg → GND, as on the LED card. |
-| RGB LED *name* red *R* green *G* blue *B* | `RGBLED(red=R, green=G, blue=B)` | three GP pins | Common cathode (longest leg to GND), 220 Ω on each colour leg. Three PWM channels. |
+| LED *name* on pin *P* | `LED(P)` (a `PWMLED`) | GP pin | Uses a PWM channel. Wire pin → 220 Ω → long leg, short leg → GND, as on the LED card. A bigger resistor, such as 330 Ω, also works. |
+| RGB LED *name* red *R* green *G* blue *B* | `RGBLED(red=R, green=G, blue=B)` | three GP pins | Common cathode (longest leg to GND), 220 Ω (or bigger) on each colour leg. Three PWM channels. |
 | buzzer *name* on pin *P* active / passive | `Buzzer(P)` / `PWMBuzzer(P)` | GP pin, kind | Active: on/off only. Passive: volume control (PWM). |
-| speaker *name* on pin *P* | `Speaker(P)` | GP pin | PWM. Wire pin → 220 Ω → red (+) lead, black lead → GND, as on the speaker card. |
-| servo *name* on pin *P* | `Servo(P)` | GP pin | 1–2 ms pulses at 50 Hz. Power from its own 4×AA NiMH pack (4.8 V), with the pack's − joined to the Pico's GND and its + kept off the Pico, as on the servo card. |
+| speaker *name* on pin *P* | `Speaker(P)` | GP pin | PWM. Wire pin → 220 Ω → red (+) lead, black lead → GND, as on the speaker card. A passive buzzer works too, wired with no resistor, as on the passive buzzer card. |
+| servo *name* on pin *P* | `Servo(P)` | GP pin | 1–2 ms pulses at 50 Hz. Power from its own 4×AA NiMH pack (4.8 V), with the pack's − joined to the Pico's GND and its + kept off the Pico, as on the servo card. A small servo such as an SG90 can run from VBUS instead; the note says to ask for help if unsure. |
 | digital output *name* on pin *P* | `DigitalOutputDevice(P)` | GP pin | Relay modules, driver inputs. |
 | PWM output *name* on pin *P* | `PWMOutputDevice(P)` | GP pin | 100 Hz PWM, for example motor speed through a driver board. |
 | turn *x* on / off | `x.on()` / `x.off()` | LED, RGB LED, buzzer, digital or PWM output | RGB LED "on" is white. |
