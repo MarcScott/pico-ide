@@ -33,7 +33,7 @@ function setup(type: string, key: string, varType: string, args: Json[]): Json {
     type,
     message0: msg(key),
     args0: [component([varType]), ...args],
-    style: type.includes('button') || /switch|din|pot|distance/.test(type) ? 'detect_blocks' : 'do_blocks',
+    style: type.includes('button') || /switch|motion|din|pot|light|distance/.test(type) ? 'detect_blocks' : 'do_blocks',
     tooltip: msg(`${key}_TOOLTIP`),
     extensions: ['pico_setup_block'],
   };
@@ -157,6 +157,28 @@ export const BLOCK_DEFINITIONS: Json[] = [
     ]),
   ]),
 
+  setup('pico_setup_motion', 'PICO_SETUP_MOTION', 'pico_motion', [pinField()]),
+  value(
+    'pico_motion_is',
+    'PICO_MOTION_IS',
+    [
+      component(['pico_motion']),
+      dropdown('STATE', [
+        [msg('PICO_MOTION'), 'motion'],
+        [msg('PICO_NO_MOTION'), 'no_motion'],
+      ]),
+    ],
+    'Boolean',
+    'detect_blocks',
+  ),
+  eventHat('pico_event_motion', 'PICO_EVENT_MOTION', [
+    component(['pico_motion']),
+    dropdown('EVENT', [
+      [msg('PICO_MOTION'), 'motion'],
+      [msg('PICO_NO_MOTION'), 'no_motion'],
+    ]),
+  ]),
+
   setup('pico_setup_din', 'PICO_SETUP_DIN', 'pico_din', [
     pinField(),
     dropdown('PULL', [
@@ -200,6 +222,9 @@ export const BLOCK_DEFINITIONS: Json[] = [
     'Number',
     'detect_blocks',
   ),
+
+  setup('pico_setup_light', 'PICO_SETUP_LIGHT', 'pico_light', [pinField('PIN', 'adc')]),
+  value('pico_light_level', 'PICO_LIGHT_LEVEL', [component(['pico_light'])], 'Number', 'detect_blocks'),
 
   value('pico_chip_temp', 'PICO_CHIP_TEMP', [], 'Number', 'detect_blocks'),
 
@@ -396,12 +421,13 @@ export const TOP_LEVEL_TYPES = new Set([
   'pico_start',
   'pico_event_button',
   'pico_event_switch',
+  'pico_event_motion',
   'pico_event_din',
   'procedures_defnoreturn',
   'procedures_defreturn',
 ]);
 
-export const EVENT_TYPES = new Set(['pico_event_button', 'pico_event_switch', 'pico_event_din']);
+export const EVENT_TYPES = new Set(['pico_event_button', 'pico_event_switch', 'pico_event_motion', 'pico_event_din']);
 
 let defined = false;
 export function defineBlocks(): void {

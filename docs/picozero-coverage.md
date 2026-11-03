@@ -65,14 +65,19 @@ behaviour must not change silently (the block set is versioned, see `BLOCKSET_VE
 | `Potentiometer` / `Pot` | constructor (ADC pins) | Block | *potentiometer …* |
 | | `value`, `voltage`, percent | Block | *dial value/voltage/percent* |
 | | `threshold`, `is_active` | Python | |
-| `AnalogInputDevice` | all | Python | |
+| `AnalogInputDevice` | constructor (ADC pins) | Block | *light sensor …* (picozero has no light sensor class) |
+| | `value` as a percent | Block | *light level %* |
+| | `value`, `voltage`, `threshold`, `is_active`, `active_state` | Python | |
 | `pico_temp_sensor` | `temp` | Block | *chip temperature °C* (rounded to 0.1) |
 | | `voltage`, `value` | Python | |
 | `DistanceSensor` | constructor (`echo`, `trigger`, `max_distance`) | Block | *distance sensor …* (max in cm) |
 | | `distance` | Block | *distance cm* (`None` when there is no echo) |
 | | validity of the last reading | Block | *got a reading* (IDE helper) |
 | | `value` (0–1), `max_distance` | Python | |
-| `MotionSensor` | all | Extended | Same shape as Button; blocks planned. |
+| `MotionSensor` | constructor | Block | *motion sensor … on pin …* (pull-down, 1 s debounce) |
+| | `motion_detected`, `motion_not_detected` | Block | *detects motion / no motion* |
+| | `when_motion`, `when_no_motion` | Block | *when … detects motion / no motion* |
+| | `pull_up`, `bounce_time`, `value` | Python | |
 | `TouchSensor` | all | Extended | Same shape as Button; blocks planned. |
 | `TemperatureSensor` / `TempSensor` / `Thermistor` | all | Extended | Needs a configured conversion (DEV 02); Python until then. |
 | `Motor` | all | Extended | Needs a motor driver; Python until then. |
@@ -101,6 +106,7 @@ micropython-ssd1306 0.3 library (see `block-reference.md`). Its coverage, kept i
 
 On a Raspberry Pi Pico (RP2040) with MicroPython 1.29.0 and picozero 0.6.1, the generated code for
 every Core block above was run with nothing attached to the pins (see `COMPONENT_CASES` in
-`tests/fixtures/block-cases.ts`). This proves the picozero calls work on the firmware; it does not
+`tests/fixtures/block-cases.ts`). The motion and light sensor cases there have not been run on a
+Pico yet. This proves the picozero calls work on the firmware; it does not
 check the physical effect (light, sound, movement), which needs the components wired up — see
 `compatibility-matrix.md`.

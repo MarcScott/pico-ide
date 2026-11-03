@@ -49,7 +49,9 @@ const PICOZERO_NAMES = [
   'Button',
   'Switch',
   'DigitalInputDevice',
+  'MotionSensor',
   'Potentiometer',
+  'AnalogInputDevice',
   'DistanceSensor',
   'pico_led',
   'pico_temp_sensor',
@@ -418,12 +420,18 @@ function setupExpression(g: MicroPythonGenerator, block: Blockly.Block): string 
     case 'pico_setup_switch':
       g.usePicozero('Switch');
       return `Switch(${pin()})`;
+    case 'pico_setup_motion':
+      g.usePicozero('MotionSensor');
+      return `MotionSensor(${pin()})`;
     case 'pico_setup_din':
       g.usePicozero('DigitalInputDevice');
       return `DigitalInputDevice(${pin()}, pull_up=${block.getFieldValue('PULL') === 'up' ? 'True' : 'False'})`;
     case 'pico_setup_pot':
       g.usePicozero('Potentiometer');
       return `Potentiometer(${pin()})`;
+    case 'pico_setup_light':
+      g.usePicozero('AnalogInputDevice');
+      return `AnalogInputDevice(${pin()})`;
     case 'pico_setup_distance': {
       g.usePicozero('DistanceSensor');
       const max = Math.max(2, Math.min(400, Number(block.getFieldValue('MAX')) || 100));
@@ -473,6 +481,7 @@ function setupExpression(g: MicroPythonGenerator, block: Blockly.Block): string 
 const EVENT_PROPERTY: Record<string, Record<string, string>> = {
   pico_event_button: { pressed: 'when_pressed', released: 'when_released' },
   pico_event_switch: { closed: 'when_closed', opened: 'when_opened' },
+  pico_event_motion: { motion: 'when_motion', no_motion: 'when_no_motion' },
   pico_event_din: { active: 'when_activated', inactive: 'when_deactivated' },
 };
 
@@ -558,6 +567,10 @@ function installGenerators(gen: MicroPythonGenerator): void {
     `${g.componentName(b)}.${b.getFieldValue('STATE') === 'open' ? 'is_open' : 'is_closed'}`,
     Order.MEMBER,
   ];
+  forBlock['pico_motion_is'] = (b, g) => [
+    `${g.componentName(b)}.${b.getFieldValue('STATE') === 'no_motion' ? 'motion_not_detected' : 'motion_detected'}`,
+    Order.MEMBER,
+  ];
   forBlock['pico_din_is'] = (b, g) => [
     `${g.componentName(b)}.${b.getFieldValue('STATE') === 'inactive' ? 'is_inactive' : 'is_active'}`,
     Order.MEMBER,
@@ -573,6 +586,8 @@ function installGenerators(gen: MicroPythonGenerator): void {
         return [`round(${name}.value * 100)`, Order.FUNCTION_CALL];
     }
   };
+  // 0 in the dark to 100 in bright light, as a whole number like the dial's percent.
+  forBlock['pico_light_level'] = (b, g) => [`round(${g.componentName(b)}.value * 100)`, Order.FUNCTION_CALL];
   forBlock['pico_chip_temp'] = (_b, g) => {
     g.usePicozero('pico_temp_sensor');
     return ['round(pico_temp_sensor.temp, 1)', Order.FUNCTION_CALL];

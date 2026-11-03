@@ -74,7 +74,7 @@ test('AT 13: prepare, close the browser, and do the whole workflow without a net
     await page.getByRole('button', { name: 'Add a component' }).click();
     await page.getByRole('menuitem', { name: 'LED', exact: true }).click();
     await page.getByRole('dialog', { name: 'Add an LED' }).getByRole('button', { name: 'Add' }).click();
-    await expect(page.locator('.preview .cm-content')).toContainText('= LED(15)');
+    await expect(page.locator('.preview .cm-content')).toContainText('= LED(11)');
     await run(page);
     // The Pico starts without picozero (see beforeAll), so install it from the offline copy first.
     await page.getByRole('button', { name: 'Install and run' }).click();

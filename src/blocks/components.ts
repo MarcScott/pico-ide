@@ -29,7 +29,11 @@ export interface PinRole {
   /** Translation key for the role, for example "component.pin.trigger". */
   labelKey: string;
   kind: PinKind;
-  /** Default GP number suggested in the Add dialog. */
+  /**
+   * GP numbers the Add dialog suggests, best first. Where a Skill Bricks card
+   * shows the component, the card's pin comes first: children copy the card's
+   * picture exactly, so the IDE must offer the same pin.
+   */
   preferred: number[];
 }
 
@@ -67,7 +71,7 @@ export const COMPONENT_TYPES: ComponentType[] = [
     category: 'detect',
     setupBlock: 'pico_setup_button',
     className: 'Button',
-    pins: pin([14, 13, 12, 11, 10]),
+    pins: pin([10, 14, 13, 12, 11]),
     usesPwm: false,
     defaultName: 'button',
     nameKey: 'component.button',
@@ -81,7 +85,7 @@ export const COMPONENT_TYPES: ComponentType[] = [
     category: 'detect',
     setupBlock: 'pico_setup_switch',
     className: 'Switch',
-    pins: pin([18, 19, 20, 21]),
+    pins: pin([6, 8, 18, 19, 20, 21]),
     usesPwm: false,
     defaultName: 'switch',
     nameKey: 'component.switch',
@@ -90,12 +94,28 @@ export const COMPONENT_TYPES: ComponentType[] = [
     wiringKey: 'wiring.switch',
   },
   {
+    // A PIR sensor: the small AM312 runs from 3V3, the bigger HC-SR501 from
+    // VBUS. Both give a 3.3 V output, so neither needs level shifting.
+    id: 'motion',
+    varType: 'pico_motion',
+    category: 'detect',
+    setupBlock: 'pico_setup_motion',
+    className: 'MotionSensor',
+    pins: pin([16, 17, 18, 19]),
+    usesPwm: false,
+    defaultName: 'pir',
+    nameKey: 'component.motion',
+    addKey: 'component.add.motion',
+    helpKey: 'help.component.motion',
+    wiringKey: 'wiring.motion',
+  },
+  {
     id: 'din',
     varType: 'pico_din',
     category: 'detect',
     setupBlock: 'pico_setup_din',
     className: 'DigitalInputDevice',
-    pins: pin([22, 21, 20, 19]),
+    pins: pin([18, 22, 21, 20, 19]),
     usesPwm: false,
     defaultName: 'input',
     nameKey: 'component.din',
@@ -118,14 +138,31 @@ export const COMPONENT_TYPES: ComponentType[] = [
     wiringKey: 'wiring.pot',
   },
   {
+    // A light-dependent resistor (LDR) with a 10 kΩ resistor to GND, read as a
+    // voltage. picozero has no light sensor class, so this is its generic
+    // analogue input: 0 in the dark, 1 in bright light.
+    id: 'light',
+    varType: 'pico_light',
+    category: 'detect',
+    setupBlock: 'pico_setup_light',
+    className: 'AnalogInputDevice',
+    pins: [{ field: 'PIN', labelKey: 'component.pin', kind: 'adc', preferred: [27, 26, 28] }],
+    usesPwm: false,
+    defaultName: 'ldr',
+    nameKey: 'component.light',
+    addKey: 'component.add.light',
+    helpKey: 'help.component.light',
+    wiringKey: 'wiring.light',
+  },
+  {
     id: 'distance',
     varType: 'pico_distance',
     category: 'detect',
     setupBlock: 'pico_setup_distance',
     className: 'DistanceSensor',
     pins: [
-      { field: 'TRIGGER', labelKey: 'component.pin.trigger', kind: 'digital', preferred: [3, 5, 7] },
-      { field: 'ECHO', labelKey: 'component.pin.echo', kind: 'digital', preferred: [2, 4, 6] },
+      { field: 'TRIGGER', labelKey: 'component.pin.trigger', kind: 'digital', preferred: [20, 3, 5, 7] },
+      { field: 'ECHO', labelKey: 'component.pin.echo', kind: 'digital', preferred: [21, 2, 4, 6] },
     ],
     usesPwm: false,
     defaultName: 'distance',
@@ -141,7 +178,7 @@ export const COMPONENT_TYPES: ComponentType[] = [
     category: 'do',
     setupBlock: 'pico_setup_led',
     className: 'LED',
-    pins: pin([15, 16, 17, 13, 12]),
+    pins: pin([11, 15, 16, 17, 13, 12]),
     usesPwm: true,
     defaultName: 'led',
     nameKey: 'component.led',
@@ -156,9 +193,9 @@ export const COMPONENT_TYPES: ComponentType[] = [
     setupBlock: 'pico_setup_rgbled',
     className: 'RGBLED',
     pins: [
-      { field: 'RED', labelKey: 'component.pin.red', kind: 'digital', preferred: [1, 4, 7] },
-      { field: 'GREEN', labelKey: 'component.pin.green', kind: 'digital', preferred: [2, 5, 8] },
-      { field: 'BLUE', labelKey: 'component.pin.blue', kind: 'digital', preferred: [3, 6, 9] },
+      { field: 'RED', labelKey: 'component.pin.red', kind: 'digital', preferred: [3, 1, 4, 7] },
+      { field: 'GREEN', labelKey: 'component.pin.green', kind: 'digital', preferred: [4, 2, 5, 8] },
+      { field: 'BLUE', labelKey: 'component.pin.blue', kind: 'digital', preferred: [5, 3, 6, 9] },
     ],
     usesPwm: true,
     defaultName: 'rgb',
@@ -173,7 +210,7 @@ export const COMPONENT_TYPES: ComponentType[] = [
     category: 'do',
     setupBlock: 'pico_setup_buzzer',
     className: 'Buzzer',
-    pins: pin([20, 21, 22]),
+    pins: pin([9, 20, 21, 22]),
     usesPwm: false,
     defaultName: 'buzzer',
     nameKey: 'component.buzzer',
@@ -187,7 +224,7 @@ export const COMPONENT_TYPES: ComponentType[] = [
     category: 'do',
     setupBlock: 'pico_setup_speaker',
     className: 'Speaker',
-    pins: pin([5, 6, 7, 8]),
+    pins: pin([9, 5, 6, 7, 8]),
     usesPwm: true,
     defaultName: 'speaker',
     nameKey: 'component.speaker',
@@ -201,7 +238,7 @@ export const COMPONENT_TYPES: ComponentType[] = [
     category: 'do',
     setupBlock: 'pico_setup_servo',
     className: 'Servo',
-    pins: pin([0, 1, 9, 10]),
+    pins: pin([7, 0, 1, 9, 10]),
     usesPwm: true,
     defaultName: 'servo',
     nameKey: 'component.servo',
@@ -270,11 +307,13 @@ export function componentType(id: string): ComponentType {
   return c;
 }
 
-/** Pin for a role when a setup block is made without the Add dialog. */
-export function defaultPin(role: PinRole, index: number): number {
-  // I2C preferences are listed as SDA/SCL pairs, so both take the first pair.
-  if (role.kind === 'sda' || role.kind === 'scl') return role.preferred[0];
-  return role.preferred[index] ?? role.preferred[0];
+/**
+ * Pin for a role when a setup block is made without the Add dialog: the
+ * first preferred pin. The roles of one component never share a first pin,
+ * and I2C preferences are listed as SDA/SCL pairs, so both take the first pair.
+ */
+export function defaultPin(role: PinRole): number {
+  return role.preferred[0];
 }
 
 /**

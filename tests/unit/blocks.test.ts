@@ -234,6 +234,61 @@ function displayProgram(): J {
   ]);
 }
 
+describe('motion and light sensor blocks (DEV 01)', () => {
+  const print = (block: J) => ({ type: 'text_print', inputs: { TEXT: { block } } });
+
+  test('a motion sensor reads and reacts to motion, as on the AM312 card', () => {
+    const hat = (event: string, state: string, y: number) => ({
+      type: 'pico_event_motion',
+      fields: { COMPONENT: { id: 'm' }, EVENT: event },
+      x: 0,
+      y,
+      inputs: { DO: { block: { type: 'pico_output_onoff', fields: { COMPONENT: { id: 'l' }, STATE: state } } } },
+    });
+    const ws = load(
+      program(
+        vars(['pir', 'm', 'pico_motion'], ['led', 'l', 'pico_led']),
+        [{ type: 'pico_setup_motion', fields: { COMPONENT: { id: 'm' }, PIN: '16' }, x: 0, y: 200 }, led('l', '11', { y: 260 }), hat('motion', 'on', 400), hat('no_motion', 'off', 500)],
+        [
+          print({ type: 'pico_motion_is', fields: { COMPONENT: { id: 'm' }, STATE: 'motion' } }),
+          print({ type: 'pico_motion_is', fields: { COMPONENT: { id: 'm' }, STATE: 'no_motion' } }),
+        ],
+      ),
+    );
+    const p = generateProgram(ws);
+    expect(p.code).toContain('from picozero import LED, MotionSensor\n');
+    expect(p.code).toContain('pir = MotionSensor(16)\n');
+    expect(p.code).toContain('print(pir.motion_detected)\n');
+    expect(p.code).toContain('print(pir.motion_not_detected)\n');
+    expect(p.code).toContain('pir.when_motion = led.on\n');
+    expect(p.code).toContain('pir.when_no_motion = led.off\n');
+    expect(p.keepsRunning).toBe(true);
+    // A sensor is released when the program stops; there is nothing to switch off.
+    expect(p.code).toMatch(/led\.off\(\)\n(.*\n)*\s+pir\.close\(\)/);
+    expect(p.code).not.toContain('pir.off()');
+    expect(p.components).toContainEqual({ name: 'pir', type: 'motion', pins: { pin: 16 } });
+    expect(validateWorkspace(ws, getProfile('pico'))).toEqual([]);
+    expect(ws.getTopBlocks(false).find((b) => b.type === 'pico_setup_motion')!.getStyleName()).toBe('detect_blocks');
+  });
+
+  test('a light sensor reads 0 to 100 on an analogue pin, as on the LDR card', () => {
+    const ws = load(
+      program(vars(['ldr', 'd', 'pico_light']), [{ type: 'pico_setup_light', fields: { COMPONENT: { id: 'd' }, PIN: '27' }, x: 0, y: 200 }], [
+        print({ type: 'pico_light_level', fields: { COMPONENT: { id: 'd' } } }),
+      ]),
+    );
+    const p = generateProgram(ws);
+    expect(p.code).toContain('from picozero import AnalogInputDevice\n');
+    expect(p.code).toContain('ldr = AnalogInputDevice(27)\n');
+    expect(p.code).toContain('print(round(ldr.value * 100))\n');
+    expect(p.code).toContain('ldr.close()');
+    expect(p.keepsRunning).toBe(false);
+    expect(p.components).toEqual([{ name: 'ldr', type: 'light', pins: { pin: 27 } }]);
+    expect(validateWorkspace(ws, getProfile('pico'))).toEqual([]);
+    expect(ws.getTopBlocks(false).find((b) => b.type === 'pico_setup_light')!.getStyleName()).toBe('detect_blocks');
+  });
+});
+
 describe('OLED display blocks (PKG 02, DEV 01)', () => {
   test('the display is set up on the I2C bus of its pins, with the ssd1306 library', () => {
     const p = generateProgram(load(displayProgram()));
@@ -313,6 +368,11 @@ describe('block validation (BLK 05, BLK 07, AT 11)', () => {
   test('a dial on a non-analogue pin or a pin off the header is an error', () => {
     const ws = load(program(vars(['d', 'd', 'pico_pot'], ['x', 'x', 'pico_led']), [{ type: 'pico_setup_pot', fields: { COMPONENT: { id: 'd' }, PIN: '5' }, x: 0, y: 200 }, led('x', '25', { y: 300 })]));
     expect(keys(ws)).toEqual(expect.arrayContaining(['error:problem.pinNotAnalogue', 'error:problem.pinUnavailable']));
+  });
+
+  test('a light sensor on a non-analogue pin is an error', () => {
+    const ws = load(program(vars(['l', 'l', 'pico_light']), [{ type: 'pico_setup_light', fields: { COMPONENT: { id: 'l' }, PIN: '16' }, x: 0, y: 200 }]));
+    expect(keys(ws)).toContain('error:problem.pinNotAnalogue');
   });
 
   test('using a component without a setup block is an error', () => {

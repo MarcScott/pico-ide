@@ -70,6 +70,16 @@ describe('Toolbox (BLK 01, D 11)', () => {
     expect(generateProgram(program).code).toContain("print(float(input('How old are you?')))");
   });
 
+  test('Detect offers motion and light sensors, and their blocks once added', () => {
+    const empty = flyoutContents(new Blockly.Workspace(), 'detect') as (Item & { text?: string })[];
+    expect(empty.filter((i) => i.kind === 'button').map((i) => i.text)).toEqual(
+      expect.arrayContaining(['Add a motion sensor…', 'Add a light sensor…']),
+    );
+    expect(blocks(flyoutContents(everyComponent(), 'detect') as Item[])).toEqual(
+      expect.arrayContaining(['pico_event_motion', 'pico_motion_is', 'pico_light_level']),
+    );
+  });
+
   test('each block is in one category only', () => {
     const ws = everyComponent();
     const where = new Map<string, Set<string>>();

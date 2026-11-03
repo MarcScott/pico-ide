@@ -373,6 +373,16 @@ export const COMPONENT_CASES: BlockCase[] = [
     expect: 'False\nFalse\nFalse',
   },
   {
+    name: 'motion sensor readings (nothing attached)',
+    variables: [{ name: 'pir', id: 'c_pir', type: 'pico_motion' }],
+    topBlocks: [setup('pico_setup_motion', 'c_pir', { PIN: '16' }, 300)],
+    statements: [
+      print(blk('pico_motion_is', { ...comp('c_pir'), STATE: 'motion' })),
+      print(blk('pico_motion_is', { ...comp('c_pir'), STATE: 'no_motion' })),
+    ],
+    expect: 'False\nTrue',
+  },
+  {
     name: 'potentiometer readings are numbers in range',
     variables: [{ name: 'dial', id: 'c_pot', type: 'pico_pot' }],
     topBlocks: [setup('pico_setup_pot', 'c_pot', { PIN: '26' }, 300)],
@@ -383,6 +393,19 @@ export const COMPONENT_CASES: BlockCase[] = [
       })),
     ],
     expect: 'True',
+  },
+  {
+    name: 'light sensor reading is a whole number from 0 to 100',
+    variables: [{ name: 'ldr', id: 'c_ldr', type: 'pico_light' }],
+    topBlocks: [setup('pico_setup_light', 'c_ldr', { PIN: '27' }, 300)],
+    statements: [
+      print(blk('logic_operation', { OP: 'AND' }, {
+        A: blk('logic_compare', { OP: 'GTE' }, { A: blk('pico_light_level', comp('c_ldr')), B: blk('math_number', { NUM: 0 }) }),
+        B: blk('logic_compare', { OP: 'LTE' }, { A: blk('pico_light_level', comp('c_ldr')), B: blk('math_number', { NUM: 100 }) }),
+      })),
+      print(blk('math_number_property', { PROPERTY: 'WHOLE' }, { NUMBER_TO_CHECK: blk('pico_light_level', comp('c_ldr')) })),
+    ],
+    expect: 'True\nTrue',
   },
   {
     name: 'distance sensor with nothing attached gives no reading, not zero',

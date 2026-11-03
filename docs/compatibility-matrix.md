@@ -58,6 +58,7 @@ The chooser itself still needs a manual check on each browser (see `testing.md`)
 | Incompatible package rejected before any change | Pass |
 | Generated code for every standard Blockly block | Pass (73 programs) |
 | Generated code for every Core component block, nothing attached | Pass (9 programs) |
+| Generated code for the motion sensor and light sensor blocks, nothing attached | Not yet run |
 | Generated code for every OLED display block, on a stand-in display (real `framebuf` drawing, real `I2C` bus and pins), 14 October 2026 | Pass (2 programs) |
 | Display blocks with micropython-ssd1306 and no display: stops at the setup block with an I2C `OSError`, explained as a wiring problem, 14 October 2026 | Pass |
 | Event program keeps running; Stop switches outputs off | Pass |
@@ -71,6 +72,8 @@ These need the parts wired up and someone to watch them. Not yet done:
 | --- | --- | --- |
 | Button, switch, digital input | yes | not yet |
 | Potentiometer | yes | not yet |
+| PIR motion sensor (AM312 on 3V3, HC-SR501 on VBUS) | yes | not yet |
+| Light sensor (LDR with a 10 kΩ resistor) | yes | not yet |
 | HC-SR04 distance sensor | yes (with 5 V echo divider) | not yet |
 | LED, RGB LED | yes | not yet |
 | Active and passive buzzer, speaker | yes | not yet |

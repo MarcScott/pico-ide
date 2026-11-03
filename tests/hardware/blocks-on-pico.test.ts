@@ -62,8 +62,8 @@ describe.skipIf(!port)('event programs keep running until Stop, then switch comp
         blocks: {
           languageVersion: 0,
           blocks: [
-            { type: 'pico_setup_button', fields: { COMPONENT: { id: 'b' }, PIN: '14' }, x: 0, y: 0 },
-            { type: 'pico_setup_led', fields: { COMPONENT: { id: 'l' }, PIN: '15' }, x: 0, y: 60 },
+            { type: 'pico_setup_button', fields: { COMPONENT: { id: 'b' }, PIN: '10' }, x: 0, y: 0 },
+            { type: 'pico_setup_led', fields: { COMPONENT: { id: 'l' }, PIN: '11' }, x: 0, y: 60 },
             { type: 'pico_event_button', fields: { COMPONENT: { id: 'b' }, EVENT: 'pressed' }, x: 0, y: 120, inputs: { DO: { block: { type: 'pico_output_toggle', fields: { COMPONENT: { id: 'l' } } } } } },
             { type: 'pico_start', x: 0, y: 240, inputs: { DO: { block: { type: 'pico_output_onoff', fields: { COMPONENT: { id: 'l' }, STATE: 'on' }, next: { block: { type: 'text_print', inputs: { TEXT: { block: { type: 'text', fields: { TEXT: 'waiting for the button' } } } } } } } } } },
           ],
@@ -84,9 +84,9 @@ describe.skipIf(!port)('event programs keep running until Stop, then switch comp
       const stop = await mgr2.stop();
       expect(stop.acknowledged).toBe(true);
       expect((await running).ending).toBe('stopped');
-      // The finally block switched the LED (GP15) off.
+      // The finally block switched the LED (GP11) off.
       output = '';
-      await mgr2.runReplCommand("__import__('machine').Pin(15).value()");
+      await mgr2.runReplCommand("__import__('machine').Pin(11).value()");
       expect(output.trim()).toBe('0');
     } finally {
       await mgr2.disconnect();
@@ -105,8 +105,8 @@ describe.skipIf(!port)('event programs keep running until Stop, then switch comp
         blocks: {
           languageVersion: 0,
           blocks: [
-            { type: 'pico_setup_button', fields: { COMPONENT: { id: 'b' }, PIN: '14' }, x: 0, y: 0 },
-            { type: 'pico_setup_led', fields: { COMPONENT: { id: 'l' }, PIN: '15' }, x: 0, y: 60 },
+            { type: 'pico_setup_button', fields: { COMPONENT: { id: 'b' }, PIN: '10' }, x: 0, y: 0 },
+            { type: 'pico_setup_led', fields: { COMPONENT: { id: 'l' }, PIN: '11' }, x: 0, y: 60 },
             { type: 'pico_event_button', fields: { COMPONENT: { id: 'b' }, EVENT: 'pressed' }, x: 0, y: 120, inputs: { DO: { block: { type: 'pico_output_toggle', fields: { COMPONENT: { id: 'l' } } } } } },
             { type: 'pico_start', x: 0, y: 240, inputs: { DO: { block: { type: 'text_print', inputs: { TEXT: { block: { type: 'text', fields: { TEXT: 'ready' } } } } } } } },
           ],
@@ -116,7 +116,7 @@ describe.skipIf(!port)('event programs keep running until Stop, then switch comp
     );
     const program = generateProgram(ws);
     expect(program.code).toContain('btn.when_pressed = led.toggle\n');
-    // No button is wired up. Pulling GP14 down makes it read 0, as pressing a button
+    // No button is wired up. Pulling GP10 down makes it read 0, as pressing a button
     // wired to GND does; this replaces the loop that keeps the program running.
     const keepRunning = 'while True:\n        sleep(1)';
     expect(program.code).toContain(keepRunning);
