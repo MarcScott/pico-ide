@@ -283,7 +283,8 @@ full stop.
   because changing it changes the advice, not just the wording.
 - `wiring.distance` now gives the resistor divider as two concrete steps: Echo to the echo pin
   through 1 kΩ, then 2 kΩ from the echo pin to GND. That gives about 3.3 V from the 5 V echo; worth
-  checking against the wiring diagram you use in lessons.
+  checking against the wiring diagram you use in lessons. Settled on 3 November 2026: the IDE now
+  suggests only the HC-SR04P, as the Skill Bricks card does. It runs on 3.3 V and needs no resistors.
 - `wiring.rgbled` now says that a common-anode RGB LED needs its longest leg on 3V3 instead of
   GND, before “ask for help”.
 - The UX 05 line in `docs/requirements-traceability.md` still says the wording is to be checked
@@ -295,7 +296,7 @@ full stop.
 1. Can children find *Restart MicroPython* and *Install MicroPython* from the messages
    that name them? Both are in the More options menu, and the guide is also a dialog button.
 2. Do they read “the IDE” as the name of the app?
-3. Wiring: can a child wire the distance sensor (two resistors) and the RGB LED from the text and
+3. Wiring: can a child wire the distance sensor and the RGB LED from the text and
    the diagram alone? Do they tell GP numbers from pin numbers (“GP15 · pin 20”, “pin 20 on the
    diagram”)?
 4. Component names: *potentiometer (dial)*, *Digital input*, *Digital output*, *PWM output*. Do
