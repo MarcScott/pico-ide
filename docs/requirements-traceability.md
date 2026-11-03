@@ -97,7 +97,7 @@ driving the real IDE against the Pico). See `testing.md`.
 | DEV 03 | Done | To-scale board diagram for each profile (chip, wireless module, BOOTSEL, LED) with GP and physical numbers and colour-coded pin labels; a Pinout guide in the toolbar marks the project's pins (E DEV 03); wiring notes (resistors, driver boards, servo power); "chip temperature" label. |
 | DEV 04 | Done | `picozero-coverage.md`; picozero pinned; block set versioned. |
 | Core coverage | Done† | All Core blocks run on the Pico (H component cases); physical behaviour with real parts still to check (`compatibility-matrix.md`). |
-| Extended coverage | Partial | Motion sensor blocks added; their hardware case has not been run yet. Touch sensor, external temperature, motors, robot and stepper are later. |
+| Extended coverage | Partial | Motion sensor blocks added and run on the Pico (H component cases). Touch sensor, external temperature, motors, robot and stepper are later. |
 
 ## Blocks and Python
 
