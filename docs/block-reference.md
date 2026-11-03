@@ -63,7 +63,7 @@ Parts without a card (digital and PWM outputs, OLED display) keep their own sugg
 | button *name* on pin *P* | `Button(P)` | GP pin (any header pin) | Internal pull-up, 20 ms debounce. Wire button between the pin and GND. |
 | *button* is pressed / released | `.is_pressed` / `.is_released` | → Boolean | |
 | when *button* is pressed / released | `.when_pressed` / `.when_released` = handler | statement input | Handler runs via `micropython.schedule` between other statements. The program keeps running after the start stack so events can fire (BLK 08). One action with nothing to fill in (turn on or off, toggle, a servo preset, stop, or one of your own functions without inputs) is linked directly, as in picozero's examples: `button.when_pressed = led.on`. Anything else becomes a function, `def button_pressed():`. |
-| switch *name* on pin *P* | `Switch(P)` | GP pin | Pull-up, 20 ms debounce. |
+| switch *name* on pin *P* | `Switch(P)` | GP pin | Pull-up, 20 ms debounce. A toggle switch has its middle leg (COM) on the pin and one side leg on GND; a tilt switch has one leg on each, either way round. |
 | *switch* is closed / open | `.is_closed` / `.is_open` | → Boolean | |
 | when *switch* is closed / opened | `.when_closed` / `.when_opened` | statement input | As button events. |
 | motion sensor *name* on pin *P* | `MotionSensor(P)` | GP pin | A PIR sensor: the small AM312 (VCC from 3V3) or the bigger HC-SR501 (VCC from VBUS, 5 V). Both give a 3.3 V output, so no divider is needed. Pull-down, 1 s debounce (picozero's defaults). OUT stays high for a while after movement: about 2 s on the AM312, set by a dial on the HC-SR501. Both need about a minute to settle after power-up. |
@@ -77,7 +77,7 @@ Parts without a card (digital and PWM outputs, OLED display) keep their own sugg
 | light sensor *name* on pin *P* | `AnalogInputDevice(P)` | GP26, GP27 or GP28 only (ADC) | An LDR from 3V3 to the pin, and 10 kΩ from the pin to AGND, as on the LDR card. picozero 0.6.1 has no light sensor class, so this is its general analogue input, as the card uses. Other pins are refused in the dialog and reported if typed into a project. |
 | *sensor* light level % | `round(s.value * 100)` | → Number | 0 in the dark to 100 in bright light, a whole number like the dial's percent. `value` (0–1) and `voltage` are there in Python. |
 | chip temperature °C | `round(pico_temp_sensor.temp, 1)` | → Number, °C | Temperature of the RP2040/RP2350 die, not the room; labelled "chip temperature" (DEV 03). One decimal place. |
-| distance sensor *name* trigger *T* echo *E* up to *M* cm | `DistanceSensor(echo=E, trigger=T, max_distance=M/100)` | two GP pins; M: 2–400, default 100 cm | cm in the block → metres for picozero. Readings beyond M are reported as M. |
+| distance sensor *name* trigger *T* echo *E* up to *M* cm | `DistanceSensor(echo=E, trigger=T, max_distance=M/100)` | two GP pins; M: 2–400, default 100 cm | cm in the block → metres for picozero. Readings beyond M are reported as M. The IDE suggests only the HC-SR04P, as on the card: VCC on 3V3(OUT), and Echo straight to the pin, with no resistors. |
 | *sensor* distance cm | helper `distance_cm(sensor)` | → Number or `None` | `sensor.distance * 100`, one decimal place. **No echo gives `None`, never 0** (DEV 02). |
 | *sensor* got a reading | helper `got_reading(sensor)` | → Boolean | True if the last distance measurement worked. Use after measuring. If a `None` reaches arithmetic, the console explains it as a missing reading. |
 
@@ -89,11 +89,11 @@ Parts without a card (digital and PWM outputs, OLED display) keep their own sugg
 | toggle onboard LED | `pico_led.toggle()` | | |
 | blink onboard LED *n* times, on *a* s, off *b* s | `pico_led.blink(on_time=a, off_time=b, n=n, wait=True)` | n default 3; a, b default 0.5 s | Waits until finished. n below 1 becomes 1 (picozero would blink forever for 0). |
 | onboard LED is on | `pico_led.is_active` | → Boolean | |
-| LED *name* on pin *P* | `LED(P)` (a `PWMLED`) | GP pin | Uses a PWM channel. Wire long leg → 330 Ω → pin, short leg → GND. |
-| RGB LED *name* red *R* green *G* blue *B* | `RGBLED(red=R, green=G, blue=B)` | three GP pins | Common cathode (longest leg to GND). Three PWM channels. |
+| LED *name* on pin *P* | `LED(P)` (a `PWMLED`) | GP pin | Uses a PWM channel. Wire pin → 220 Ω → long leg, short leg → GND, as on the LED card. |
+| RGB LED *name* red *R* green *G* blue *B* | `RGBLED(red=R, green=G, blue=B)` | three GP pins | Common cathode (longest leg to GND), 220 Ω on each colour leg. Three PWM channels. |
 | buzzer *name* on pin *P* active / passive | `Buzzer(P)` / `PWMBuzzer(P)` | GP pin, kind | Active: on/off only. Passive: volume control (PWM). |
-| speaker *name* on pin *P* | `Speaker(P)` | GP pin | PWM. |
-| servo *name* on pin *P* | `Servo(P)` | GP pin | 1–2 ms pulses at 50 Hz. Power from VBUS (5 V). |
+| speaker *name* on pin *P* | `Speaker(P)` | GP pin | PWM. Wire pin → 220 Ω → red (+) lead, black lead → GND, as on the speaker card. |
+| servo *name* on pin *P* | `Servo(P)` | GP pin | 1–2 ms pulses at 50 Hz. Power from its own 4×AA NiMH pack (4.8 V), with the pack's − joined to the Pico's GND and its + kept off the Pico, as on the servo card. |
 | digital output *name* on pin *P* | `DigitalOutputDevice(P)` | GP pin | Relay modules, driver inputs. |
 | PWM output *name* on pin *P* | `PWMOutputDevice(P)` | GP pin | 100 Hz PWM, for example motor speed through a driver board. |
 | turn *x* on / off | `x.on()` / `x.off()` | LED, RGB LED, buzzer, digital or PWM output | RGB LED "on" is white. |
