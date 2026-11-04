@@ -9,7 +9,7 @@
 
 import { useState } from 'preact/hooks';
 import { Button, Dialog, Notice } from '../kit';
-import { generated, project, showDialog } from '../../app/state';
+import { showDialog } from '../../app/state';
 import { t } from '../../i18n';
 import { formatBytes } from '../../transport/bytes';
 
@@ -20,16 +20,15 @@ export interface StartupPlanFile {
   currentSize: number;
 }
 
-export function confirmStartupInstall(plan: StartupPlanFile[]): Promise<{ backup: boolean } | null> {
-  return showDialog<{ backup: boolean } | null>((close) => <StartupDialog plan={plan} close={close} />);
+/** `usesModel`: the program uses a Teachable Machine model, which needs the IDE. */
+export function confirmStartupInstall(plan: StartupPlanFile[], usesModel = false): Promise<{ backup: boolean } | null> {
+  return showDialog<{ backup: boolean } | null>((close) => <StartupDialog plan={plan} usesModel={usesModel} close={close} />);
 }
 
-function StartupDialog({ plan, close }: { plan: StartupPlanFile[]; close: (v: { backup: boolean } | null) => void }) {
+function StartupDialog({ plan, usesModel, close }: { plan: StartupPlanFile[]; usesModel: boolean; close: (v: { backup: boolean } | null) => void }) {
   const replacing = plan.filter((f) => f.action === 'replace');
   const [backup, setBackup] = useState(true);
   const nothing = plan.every((f) => f.action === 'unchanged');
-  // A Teachable Machine model runs in the IDE, so it sees nothing once the Pico runs on its own.
-  const usesModel = project.value?.mode === 'blocks' && (generated.value?.components ?? []).some((c) => c.type === 'teachable');
   return (
     <Dialog
       title={t('startup.title')}

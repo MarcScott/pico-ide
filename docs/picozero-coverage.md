@@ -102,6 +102,19 @@ micropython-ssd1306 0.3 library (see `block-reference.md`). Its coverage, kept i
 | | `contrast`, `invert`, `poweroff`, `poweron`, `external_vcc` | Python | |
 | `SSD1306_SPI` | all | Python | Needs five signal pins; the blocks use I2C only. |
 
+## Teachable Machine model (runs in the IDE, not picozero)
+
+A Teachable Machine image model runs in the browser with the computer's camera, not on the Pico.
+The Detect blocks add a small `TeachableMachine` class to the program, which asks the IDE for the
+latest prediction (see `block-reference.md`, "Detect: Teachable Machine model"). Its coverage:
+
+| Class | Operation | Status | Notes |
+| --- | --- | --- | --- |
+| `TeachableMachine` | constructor | Block | *Teachable Machine model … link …*. The link is used by the IDE only and is not in the code. One model per project. |
+| | `label()` | Block | *model label* |
+| | `confidence()` | Block | *model confidence %* |
+| | the request line protocol (`\x1e?tm <n>`) | Python | The IDE answers any program it runs, but with a prediction only in a Blocks project with the camera on; see "Blocks projects only" in `block-reference.md`. |
+
 ## Verified on hardware
 
 On a Raspberry Pi Pico (RP2040) with MicroPython 1.29.0 and picozero 0.6.1, the generated code for

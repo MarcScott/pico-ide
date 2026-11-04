@@ -145,8 +145,14 @@ sees them. `teachable/model.ts` runs the model; it is the only module that impor
 it is loaded with `import()` the first time a camera starts, so TensorFlow.js is a separate file
 that is not loaded when the IDE opens. It tries the WebGL backend and falls back to the CPU. The
 camera starts only when the creator chooses **Start camera**, and stops on **Stop camera**, when
-the camera is unplugged, or when another project opens. Its `<video>` stays in the page in a hidden
-holder while the Components list is closed, because a video taken out of the page stops.
+the camera is unplugged, when the model's setup block leaves the generated program (deleted or
+disabled, so the Components list no longer shows it), or when another project opens, the Python
+copy included. A start that is still waiting for the model or for the camera permission prompt
+gives up if any of these happens meanwhile (`cameraRun`), and switches off a camera allowed too
+late. The camera keeps running while another sidebar tab is open, so the program can still read
+the model; its `<video>` then stays in the page in a hidden holder, because a video taken out of
+the page stops. Only Blocks projects have a Components list, so a Python project cannot start the
+camera.
 `answerProgramRequest` answers the program from the latest prediction, and says in the console,
 once per run, why the label is empty if the camera is off or has not looked for a second.
 

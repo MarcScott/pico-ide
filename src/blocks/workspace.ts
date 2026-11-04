@@ -440,6 +440,16 @@ export function suggestName(ws: Blockly.Workspace, typeId: string): string {
   }
 }
 
+/**
+ * How many components of a type the program sets up: its enabled setup
+ * blocks, counted as validateWorkspace counts them. Not its variables,
+ * because Blockly keeps a component's variable when its block is deleted.
+ */
+export function countComponents(ws: Blockly.Workspace, typeId: string): number {
+  const type = COMPONENT_TYPES.find((c) => c.id === typeId)!;
+  return ws.getTopBlocks(false).filter((b) => b.type === type.setupBlock && b.isEnabled()).length;
+}
+
 /** Pins already used by setup blocks, mapped to component names. */
 export function usedPins(ws: Blockly.Workspace): Map<number, string> {
   const used = new Map<number, string>();

@@ -14,7 +14,7 @@ import { showDialog, project } from '../../app/state';
 import { t } from '../../i18n';
 import { COMPONENT_TYPES, componentType, pinSuits, type ComponentType } from '../../blocks/components';
 import { activeWorkspace } from '../../blocks/active';
-import { addComponent, isNameTaken, suggestName, usedPins } from '../../blocks/workspace';
+import { addComponent, countComponents, isNameTaken, suggestName, usedPins } from '../../blocks/workspace';
 import { getProfile, HEADER, i2cFunction, type BoardProfile } from '../../board/profiles';
 import { PicoDiagram, type PinMark } from '../PicoDiagram';
 import { normaliseLink } from '../../teachable/source';
@@ -133,7 +133,7 @@ function AddComponent({ typeId, ws, close }: { typeId: string; ws: Blockly.Works
   }
   if (typeId === 'teachable') {
     // The IDE runs one model with one camera.
-    if (ws.getVariableMap().getVariablesOfType(type.varType).length) errors.push(t('problem.teachableOne'));
+    if (countComponents(ws, typeId)) errors.push(t('problem.teachableOne'));
     if (link.trim() && !normaliseLink(link)) errors.push(t('problem.teachableLink'));
   }
   if (typeId === 'display') {

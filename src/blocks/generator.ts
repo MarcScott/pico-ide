@@ -801,10 +801,13 @@ function distanceHelpers(g: MicroPythonGenerator): { cm: string; valid: string }
  *
  * A label and a confidence read one after the other come from the same
  * answer, so "label = thumbs up and confidence > 80" never mixes two
- * predictions. poll() gives up after a second, so without the IDE (after
- * Install to run on power up) the program keeps going and sees no label
- * rather than freezing. Text typed in the console ends in \r, not \n, so
- * it can only arrive stuck to the front of an answer, and is cut off.
+ * predictions. Their age is counted from when the answer came (or the wait
+ * gave up), not from the question, so a slow answer still pairs up.
+ * poll() gives up after a second, so without the IDE (after Install to run
+ * on power up) the program keeps going and sees no label rather than
+ * freezing. MicroPython turns the \r that ends a line typed in the console
+ * into \n, so typed text arrives as a line of its own and ask() skips it:
+ * text typed before the model is read does not reach input().
  */
 function teachableHelper(g: MicroPythonGenerator): string {
   g.useImport('import select');
@@ -827,19 +830,19 @@ function teachableHelper(g: MicroPythonGenerator): string {
 
   def ask(self):
     self.question += 1
-    self.asked = ticks_ms()
     self.answer = ('', 0)
     print('\\x1e?tm', self.question)
-    # Wait up to a second for the answer to this question. Skip answers
-    # to earlier questions: they came too late.
+    # Wait up to a second for the answer to this question. Skip any
+    # other line, such as a late answer to an earlier question.
     while self.poll.poll(1000):
-      reply = sys.stdin.readline().rstrip('\\r\\n').split('\\r')[-1].split(' ', 2)
+      reply = sys.stdin.readline().rstrip('\\r\\n').split(' ', 2)
       if len(reply) == 3 and reply[0] == str(self.question):
         try:
           self.answer = (reply[2], max(0, min(100, int(reply[1]))))
         except ValueError:
           pass
-        return
+        break
+    self.asked = ticks_ms()
 
   def read(self, part):
     # A label and then a confidence (or a confidence and then a label)

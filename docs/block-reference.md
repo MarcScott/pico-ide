@@ -103,7 +103,8 @@ and the two could take each other's answers. An *if* inside *repeat forever* doe
 **Reading together.** A *label* followed by a *confidence* (or the other way round) share one
 answer, so *label = thumbs up and confidence > 80* never mixes two predictions. Otherwise each
 reading asks again, at most 10 times a second (every 100 ms), and always when the last answer is
-over a second old.
+over a second old. The age is counted from when the answer came, or from when the wait for it
+gave up, so a slow answer, or none, does not split the pair.
 
 **Without the IDE** (after *Install to run on power up*, or with another serial program), each
 question waits a second for an answer that never comes, then gives `''` and 0, and the program
@@ -126,12 +127,18 @@ in the console as `?name …`. Code: `src/transport/requests.ts`, `src/teachable
 
 The program reads lines until it gets the answer for its own `<n>`, waiting at most a second.
 Answers to earlier questions that arrive late (for example while the browser was busy loading the
-model) are skipped, so a slow moment cannot leave the program reading old answers. Text typed in
-the console while the program runs ends in `\r`, not `\n`, so it can only arrive stuck to the
-front of an answer line; the program keeps what follows the last `\r`.
+model) are skipped, so a slow moment cannot leave the program reading old answers.
 
-A Python program can use the same protocol: the class is visible in the generated code, and *Create
-Python copy* keeps it.
+**Typed console text.** The console sends a typed line ending in `\r`, and MicroPython's
+`sys.stdin` turns every `\r` into `\n`, so the line reaches the program as a line of its own.
+The program skips it like any other line that is not its answer. So text typed in the console is
+lost if the program reads the model before an *ask* block (`input()`) reads that text.
+
+**Blocks projects only.** The camera, and the model's controls, are in the Components list, which
+only Blocks projects have. *Create Python copy* keeps the class, so the code can be read, but in
+the Python copy (or any Python project) the camera cannot start: every reading is `''` and 0, and
+the console says why once per run. Opening another project, the Python copy included, stops the
+camera.
 
 ### Loading the model
 

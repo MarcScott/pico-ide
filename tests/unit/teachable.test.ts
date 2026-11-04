@@ -16,6 +16,7 @@ import * as tfl from '@tensorflow/tfjs-layers';
 import { registerBlocks } from '../../src/blocks/register';
 import { generateProgram } from '../../src/blocks/generator';
 import { validateWorkspace } from '../../src/blocks/validate';
+import { countComponents } from '../../src/blocks/workspace';
 import { getProfile } from '../../src/board/profiles';
 import { RequestFilter, requestRouter } from '../../src/transport/requests';
 import { cleanLabel, teachableAnswer, teachableQuestion, topPrediction, FRESH_MS, type Prediction } from '../../src/teachable/protocol';
@@ -321,5 +322,24 @@ describe('Teachable Machine blocks (BLK 06)', () => {
     expect(keys(workspace([setupModel('m', 'https://example.com/m/')], null))).toContain('warning:problem.teachableLink');
     // An empty link is fine: the creator loads downloaded files instead.
     expect(keys(workspace([setupModel('m', '')], null)).filter((k) => k.includes('teachable'))).toEqual([]);
+  });
+
+  test('after the model block is deleted, another model can be added', () => {
+    // The Add dialog refuses a second model if countComponents is not 0.
+    const ws = workspace([setupModel()], null);
+    expect(countComponents(ws, 'teachable')).toBe(1);
+    ws.getBlocksByType('pico_setup_teachable', false)[0].dispose(false);
+    // Blockly keeps the deleted component's variable, but it is not a model any more.
+    expect(ws.getVariableMap().getVariablesOfType('pico_teachable').length).toBe(1);
+    expect(countComponents(ws, 'teachable')).toBe(0);
+    expect(generateProgram(ws).components).toEqual([]);
+  });
+
+  test('a label and a confidence are paired from when the answer came, not when the question was asked', () => {
+    const code = generateProgram(rule()).code;
+    const ask = code.slice(code.indexOf('  def ask(self):'), code.indexOf('  def read(self, part):'));
+    // Set once, after waiting, so a slow answer (or none) does not split the pair.
+    expect(ask.match(/self\.asked = ticks_ms\(\)/g)).toEqual(['self.asked = ticks_ms()']);
+    expect(ask.indexOf('self.asked = ticks_ms()')).toBeGreaterThan(ask.indexOf('while self.poll.poll(1000):'));
   });
 });

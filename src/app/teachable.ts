@@ -7,13 +7,16 @@
 // The Teachable Machine model part: loads the model, runs the camera, keeps
 // the latest prediction, and answers the running program's requests for it.
 //
-// The camera only starts when the creator chooses Start camera, and stops
-// when they choose Stop camera or open another project. Pictures are read
-// into a canvas in this page and never stored or sent anywhere (QUAL 03).
-// TensorFlow.js is loaded the first time a model starts, not with the IDE.
+// The camera only starts when the creator chooses Start camera. It stops on
+// Stop camera, when the model's setup block goes from the Components list
+// (deleted or disabled), when another project opens, and when the camera is
+// unplugged, so it is never left on without its picture and Stop button.
+// Pictures are read into a canvas in this page and never stored or sent
+// anywhere (QUAL 03). TensorFlow.js is loaded the first time a model starts,
+// not with the IDE.
 
 import { signal } from '@preact/signals';
-import { connection, consoleModel, project } from './state';
+import { connection, consoleModel, generated, project } from './state';
 import { t } from '../i18n';
 import { teachableAnswer, teachableQuestion, FRESH_MS, type Prediction } from '../teachable/protocol';
 import { modelFromFiles, modelFromLink, normaliseLink, TeachableError, type ModelParts } from '../teachable/source';
@@ -42,6 +45,12 @@ let timer: ReturnType<typeof setTimeout> | null = null;
 let video: HTMLVideoElement | null = null;
 let parking: HTMLDivElement | null = null;
 let warnedThisRun = false;
+/**
+ * Goes up each time the camera stops or the project changes. A start that is
+ * still waiting (for the model, or for the creator to answer the camera
+ * permission prompt) checks it after each wait and gives up if it changed.
+ */
+let cameraRun = 0;
 
 /**
  * The camera's video element. It stays in the page while the camera is on,
@@ -73,14 +82,17 @@ export function parkCameraVideo(): void {
 
 /** Read the model files the creator chose (the zip from "Download my model", or the files in it). */
 export async function chooseModelFiles(files: File[]): Promise<void> {
+  const projectId = project.value?.id;
   try {
     const read = await Promise.all(files.map(async (f) => ({ name: f.name, data: new Uint8Array(await f.arrayBuffer()) })));
+    // Files chosen for one project are not given to the next one.
+    if (project.value?.id !== projectId) return;
     chosenFiles.value = modelFromFiles(read);
     if (teachableStatus.value.state === 'error') teachableStatus.value = { state: 'off' };
     teachableModel.value = { from: chosenFiles.value.from, labels: chosenFiles.value.metadata.labels };
-    if (stream) await switchModel(chosenFiles.value);
+    if (stream) await switchModel(chosenFiles.value, cameraRun);
   } catch (err) {
-    fail(err);
+    if (project.value?.id === projectId) fail(err);
   }
 }
 
@@ -93,27 +105,40 @@ export function forgetModelFiles(): void {
 /** Load the model (from chosen files, or else the link) and start the camera. */
 export async function startCamera(link: string): Promise<void> {
   if (teachableStatus.value.state === 'loading' || teachableStatus.value.state === 'on') return;
+  const run = ++cameraRun;
+  // True once the camera was stopped or another project opened while this start waited.
+  const stale = () => run !== cameraRun;
   teachableStatus.value = { state: 'loading' };
   try {
     const base = normaliseLink(link);
     // A model already downloaded from this link is used again, not downloaded twice.
     const parts = chosenFiles.value ?? (base && modelSource?.from === base ? modelSource : base ? await modelFromLink(base) : null);
+    if (stale()) return;
     if (!parts) throw new TeachableError(link.trim() ? 'teachable.err.link' : 'teachable.err.noModel');
-    await switchModel(parts);
+    if (!(await switchModel(parts, run))) return;
     if (!navigator.mediaDevices?.getUserMedia) throw new TeachableError('teachable.err.camera');
+    let got: MediaStream;
     try {
-      stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 480 } }, audio: false });
+      got = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 480 } }, audio: false });
     } catch (err) {
       const name = (err as DOMException)?.name;
       throw new TeachableError(name === 'NotFoundError' || name === 'OverconstrainedError' ? 'teachable.err.noCamera' : 'teachable.err.camera');
     }
-    for (const track of stream.getVideoTracks()) track.addEventListener('ended', () => stopCamera({ state: 'error', key: 'teachable.err.cameraLost' }));
+    if (stale()) {
+      // The creator allowed the camera after it was no longer wanted: switch it straight off.
+      for (const track of got.getTracks()) track.stop();
+      return;
+    }
+    stream = got;
+    for (const track of got.getVideoTracks()) track.addEventListener('ended', () => stopCamera({ state: 'error', key: 'teachable.err.cameraLost' }));
     const v = cameraVideo();
-    v.srcObject = stream;
+    v.srcObject = got;
     await v.play();
+    if (stale()) return;
     teachableStatus.value = { state: 'on' };
     predictLoop();
   } catch (err) {
+    if (stale()) return;
     stopCamera();
     fail(err);
   }
@@ -121,6 +146,7 @@ export async function startCamera(link: string): Promise<void> {
 
 /** Stop the camera. The model stays loaded so it starts again quickly. */
 export function stopCamera(next: TeachableStatus = { state: 'off' }): void {
+  cameraRun++;
   if (timer) clearTimeout(timer);
   timer = null;
   for (const track of stream?.getTracks() ?? []) track.stop();
@@ -130,14 +156,20 @@ export function stopCamera(next: TeachableStatus = { state: 'off' }): void {
   teachableStatus.value = next;
 }
 
-async function switchModel(parts: ModelParts): Promise<void> {
-  if (model && modelSource === parts) return;
+/** Load the model unless it is already in use. False if the camera stopped or the project changed meanwhile. */
+async function switchModel(parts: ModelParts, run: number): Promise<boolean> {
+  if (model && modelSource === parts) return true;
   const { loadModel } = await import('../teachable/model');
   const next = await loadModel(parts);
+  if (run !== cameraRun) {
+    next.dispose();
+    return false;
+  }
   model?.dispose();
   model = next;
   modelSource = parts;
   teachableModel.value = { from: parts.from, labels: next.labels };
+  return true;
 }
 
 function predictLoop(): void {
@@ -171,16 +203,28 @@ export function answerProgramRequest(request: string): string | null {
   const fresh = prediction !== null && now - prediction.at <= FRESH_MS;
   if (!fresh && !warnedThisRun) {
     warnedThisRun = true;
-    consoleModel.notice(t(teachableStatus.value.state === 'on' ? 'teachable.notSeeing' : 'teachable.cameraOff'), 'warning');
+    // A Python project has no Components list, so its camera cannot start.
+    const why = project.value?.mode === 'python' ? 'teachable.cameraOffPython' : teachableStatus.value.state === 'on' ? 'teachable.notSeeing' : 'teachable.cameraOff';
+    consoleModel.notice(t(why), 'warning');
   }
   return teachableAnswer(question, prediction, now);
 }
 
-/** Connect the part to the IDE: answer program requests, and stop the camera when the project changes. */
+/**
+ * Connect the part to the IDE: answer program requests, and stop the camera
+ * when its model leaves the Components list or another project opens.
+ */
 export function initTeachable(): void {
   connection.requestHandler = answerProgramRequest;
   connection.state.subscribe((state) => {
     if (state === 'running') warnedThisRun = false;
+  });
+  // The Components list shows the components of the generated program, so a
+  // model whose setup block was deleted or disabled has no Stop camera button.
+  // A Python project has no generated program, and no Components list.
+  generated.subscribe((g) => {
+    const busy = teachableStatus.value.state === 'on' || teachableStatus.value.state === 'loading';
+    if (busy && !(g?.components ?? []).some((c) => c.type === 'teachable')) stopCamera();
   });
   let projectId = project.value?.id;
   project.subscribe((p) => {
