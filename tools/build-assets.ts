@@ -38,7 +38,8 @@ const pkg = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')) as { ve
 // The IDE's own licence comes first.
 const own = `Copyright 2026 Raspberry Pi Foundation\n\n${readFileSync(join(root, 'LICENSE'), 'utf8')}`;
 const notices: Notice[] = [{ name: 'Pico IDE', version: pkg.version, license: pkg.license, text: own }];
-const runtime = new Set([...Object.keys(pkg.dependencies), '@blockly/field-grid-dropdown', '@lezer/common', '@lezer/highlight', '@lezer/lr', '@lezer/python', 'style-mod', 'w3c-keyname', 'crelt', '@marijn/find-cluster-break', '@preact/signals-core']);
+// Packages bundled with the dependencies: CodeMirror's, and TensorFlow.js's long and seedrandom.
+const runtime = new Set([...Object.keys(pkg.dependencies), '@blockly/field-grid-dropdown', '@lezer/common', '@lezer/highlight', '@lezer/lr', '@lezer/python', 'style-mod', 'w3c-keyname', 'crelt', '@marijn/find-cluster-break', '@preact/signals-core', 'long', 'seedrandom']);
 for (const name of [...runtime].sort()) {
   const dir = nm(name);
   if (!existsSync(join(dir, 'package.json'))) continue;

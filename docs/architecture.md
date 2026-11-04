@@ -1,7 +1,8 @@
 # Architecture
 
 The IDE is a static web app: Preact for the interface, Blockly 13.3.0 for blocks, CodeMirror 6
-for Python, fflate for zip files, and a hand-written service worker for offline use. The modules
+for Python, fflate for zip files, and a hand-written service worker for offline use. TensorFlow.js
+4.22 runs Teachable Machine models; it is loaded only when a model's camera starts. The modules
 follow the boundaries in the requirements so transport and package behaviour can be tested without
 the interface.
 
@@ -16,6 +17,7 @@ src/
   editor/      CodeMirror setup and MicroPython completions
   i18n/        translation resources (UI and blocks), locale and direction
   offline/     page side of the service worker (public/sw.js)
+  teachable/   Teachable Machine models: request protocol, reading links and files, TensorFlow.js
   app/         application state and actions (connect, run, install, projects …)
   ui/          interface components and dialogs
 tools/         build steps: library catalogue and firmware, assets, pseudo-locales
@@ -65,6 +67,17 @@ libraries/     reviewed library recipes and the pinned firmware list
    never written by Run (RUN 01). Tracebacks report the entry file as `<stdin>`, which the IDE maps
    back to the file name; blocks programs map each line back to its block.
 4. Stop sends Ctrl-C up to three times and reports whether the program actually ended (RUN 02).
+
+### Requests from a running program
+
+While a program started with Run is running, `ConnectionManager.runHeld` passes its output through
+`requestRouter` (`transport/requests.ts`). A line that starts with `\x1e?` is a request: it is kept
+out of the console, given to `connection.requestHandler`, and the answer is written to the
+program's input as one line, through the same `RawRepl.sendInput` the console uses for `input()`.
+Requests split across serial chunks are put back together; an unfinished one is shown as output
+when the program ends, so nothing is hidden for good. Console commands are not listened to. The
+only request so far is the Teachable Machine model's (see below and
+[block-reference.md](block-reference.md#the-request-line-protocol-version-1)).
 
 ## Writing files
 
@@ -122,6 +135,20 @@ imported. As with a single import, every project gets a new id and keeps its nam
 replaced. Projects imported together keep their *Changed* times, and the one changed most recently
 opens. One message says how many were imported and why any were skipped. A single project file on
 its own is imported and reported exactly as before.
+
+## Teachable Machine models
+
+`app/teachable.ts` holds the model part's state: the model, the camera, and the latest prediction,
+as signals that `ui/TeachablePanel.tsx` draws in the Components list. `teachable/source.ts`
+checks a shareable link or the downloaded files and reads them into memory before TensorFlow.js
+sees them. `teachable/model.ts` runs the model; it is the only module that imports TensorFlow.js, and
+it is loaded with `import()` the first time a camera starts, so TensorFlow.js is a separate file
+that is not loaded when the IDE opens. It tries the WebGL backend and falls back to the CPU. The
+camera starts only when the creator chooses **Start camera**, and stops on **Stop camera**, when
+the camera is unplugged, or when another project opens. Its `<video>` stays in the page in a hidden
+holder while the Components list is closed, because a video taken out of the page stops.
+`answerProgramRequest` answers the program from the latest prediction, and says in the console,
+once per run, why the label is empty if the camera is off or has not looked for a second.
 
 ## Offline
 

@@ -221,6 +221,7 @@ const USE_BLOCKS: Record<string, (id: string, setup?: Blockly.Block) => FlyoutIt
   pot: (id) => [blockItem('pico_pot_read', id)],
   light: (id) => [blockItem('pico_light_level', id)],
   distance: (id) => [blockItem('pico_distance_cm', id), blockItem('pico_distance_valid', id)],
+  teachable: (id) => [blockItem('pico_teachable_label', id), blockItem('pico_teachable_confidence', id)],
   led: (id) => [
     blockItem('pico_output_onoff', id),
     blockItem('pico_output_toggle', id),

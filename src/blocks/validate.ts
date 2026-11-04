@@ -12,6 +12,7 @@ import * as Blockly from 'blockly/core';
 import { BY_SETUP_BLOCK, BY_VAR_TYPE, COMPONENT_VAR_TYPES, displaySize } from './components';
 import { EVENT_TYPES, REQUIRED_INPUTS, TOP_LEVEL_TYPES } from './definitions';
 import { findPin, type BoardProfile } from '../board/profiles';
+import { normaliseLink } from '../teachable/source';
 
 export interface Problem {
   severity: 'error' | 'warning';
@@ -45,6 +46,7 @@ export function validateWorkspace(ws: Blockly.Workspace, profile: BoardProfile):
   const pinUsers = new Map<number, { block: Blockly.Block; name: string }[]>();
   const pwmUsers = new Map<string, { block: Blockly.Block; name: string; gp: number }[]>();
   const i2cUsers = new Map<number, I2cUser[]>();
+  let teachable = 0;
   for (const b of top) {
     const type = BY_SETUP_BLOCK.get(b.type);
     if (!type || !b.isEnabled()) continue;
@@ -72,6 +74,12 @@ export function validateWorkspace(ws: Blockly.Workspace, profile: BoardProfile):
       if (!(max >= 2 && max <= 400)) problems.push({ severity: 'warning', blockId: b.id, key: 'problem.distanceRange' });
     }
     if (b.type === 'pico_setup_display') checkI2cPins(b, name, profile, problems, i2cUsers);
+    if (b.type === 'pico_setup_teachable') {
+      // The IDE runs one model with one camera, and the program's requests do not say which model.
+      if (teachable++ > 0) problems.push({ severity: 'error', blockId: b.id, key: 'problem.teachableOne' });
+      const link = String(b.getFieldValue('LINK') ?? '').trim();
+      if (link && !normaliseLink(link)) problems.push({ severity: 'warning', blockId: b.id, key: 'problem.teachableLink' });
+    }
   }
   for (const [gp, users] of pinUsers) {
     // A component may not use one pin for two roles, and two components may not share a pin.

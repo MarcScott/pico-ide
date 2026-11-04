@@ -85,6 +85,7 @@ also the quickest way to get a Pico out of BOOTSEL mode after an interrupted tes
 | Power cycle by unplugging (AT 08, AT 09). AT 08 done on Windows 11. | Tests use `machine.reset()` and closing the port instead |
 | Screen reader pass (AT 12, UX 03) | Needs VoiceOver/NVDA and a person |
 | Child usability evaluation (AT 17) | Needs representative children |
+| Teachable Machine model with a real camera: link and downloaded files, Start and Stop camera, the label and confidence reaching a running program, the camera stopping when the tab or project changes | Needs a webcam, a trained model and a person in front of it. The protocol itself is in the hardware cases (a stand-in answers for the IDE). |
 | Standard non-administrator user, fresh profile (AT 14). Done on Windows 11 in Chrome. | Tests use a fresh Chrome profile on an admin account |
 
 ## Quick manual check in Chrome

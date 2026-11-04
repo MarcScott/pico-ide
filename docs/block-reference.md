@@ -15,7 +15,9 @@ blocks").
 
 All generated programs share one layout: imports, component setup (once per component, before use),
 variables, helpers, functions, event handlers, then the "when the program starts" stack inside
-`try … finally`. The `finally` switches outputs off, waits 50 ms when PWM outputs are used (see
+`try … finally`. A helper that a setup line uses, such as the Teachable Machine model's class, comes
+just before the component setup instead. Imports from one module share a line
+(`from time import sleep, ticks_diff, ticks_ms`). The `finally` switches outputs off, waits 50 ms when PWM outputs are used (see
 "Stopping and cleanup") and releases every component.
 
 Pins are chosen from a dropdown that shows both numbers, for example **GP15 · pin 20**: the GP
@@ -80,6 +82,78 @@ Parts without a card (digital and PWM outputs, OLED display) keep their own sugg
 | distance sensor *name* trigger *T* echo *E* up to *M* cm | `DistanceSensor(echo=E, trigger=T, max_distance=M/100)` | two GP pins; M: 2–400, default 100 cm | cm in the block → metres for picozero. Readings beyond M are reported as M. The IDE suggests only the HC-SR04P, as on the card: VCC on 3V3(OUT), and Echo straight to the pin, with no resistors. |
 | *sensor* distance cm | helper `distance_cm(sensor)` | → Number or `None` | `sensor.distance * 100`, one decimal place. **No echo gives `None`, never 0** (DEV 02). |
 | *sensor* got a reading | helper `got_reading(sensor)` | → Boolean | True if the last distance measurement worked. Use after measuring. If a `None` reaches arithmetic, the console explains it as a missing reading. |
+
+## Detect: Teachable Machine model (on the computer)
+
+A [Teachable Machine](https://teachablemachine.withgoogle.com/) image model runs in the IDE, in the
+browser, with the computer's camera. Nothing is wired to the Pico. While the IDE runs the program,
+the Pico asks the IDE what the model sees, so the rule that acts on it (for example *if label =
+thumbs up and confidence > 80 then …*) is written in the creator's own Decide blocks.
+
+| Block | Generates | Inputs and output | Conversion and notes |
+| --- | --- | --- | --- |
+| Teachable Machine model *name* link *L* | `model = TeachableMachine()`, with the `TeachableMachine` class, `import select`, `import sys` and `from time import ticks_diff, ticks_ms` | L: the shareable link from Teachable Machine's **Export Model → Upload my model**, or empty | The link is only used by the IDE, to download the model; it is not in the generated code. With an empty link, the creator loads the files from **Download my model** in the Components list (see below). One model per project: the IDE runs one camera. No pins, nothing to switch off or release. |
+| *model* label | `model.label()` | → Text | The most likely class, spelled as in Teachable Machine (which may include spaces). `''` (empty) when there is no prediction: no model loaded, camera off, the last prediction more than a second old (for example the IDE's tab is hidden), or no IDE at all. A real label is never empty. |
+| *model* confidence % | `model.confidence()` | → Number | How sure the model is about that label, a whole number from 0 to 100 (TensorFlow.js's score × 100, rounded). 0 when there is no prediction. |
+
+There is no "when *model* sees *label*" event block. picozero's events come from pin interrupts;
+for the model, a timer would have to talk over USB while the main program might be doing the same,
+and the two could take each other's answers. An *if* inside *repeat forever* does the same job.
+
+**Reading together.** A *label* followed by a *confidence* (or the other way round) share one
+answer, so *label = thumbs up and confidence > 80* never mixes two predictions. Otherwise each
+reading asks again, at most 10 times a second (every 100 ms), and always when the last answer is
+over a second old.
+
+**Without the IDE** (after *Install to run on power up*, or with another serial program), each
+question waits a second for an answer that never comes, then gives `''` and 0, and the program
+carries on. A program that reads the model in a loop therefore runs about once a second. The
+*Install to run on power up* dialog says so when the program uses a model.
+
+### The request line protocol (version 1)
+
+Programs started with **Run** can ask the IDE for something by printing one line that starts with
+the record separator `\x1e` and `?`. The IDE keeps those lines out of the console (RUN 06) and
+writes its answer to the program's standard input as one line ending in `\n`. The program reads it
+with `sys.stdin.readline()`, which does not echo it, so the answer is not shown either. Console
+commands typed while no program runs are not listened to. A request the IDE does not know is shown
+in the console as `?name …`. Code: `src/transport/requests.ts`, `src/teachable/protocol.ts`.
+
+| Direction | Line | Notes |
+| --- | --- | --- |
+| Pico → IDE | `\x1e?tm <n>` | `<n>` numbers the program's questions, 1, 2, 3 … |
+| IDE → Pico | `<n> <confidence> <label>\n` | `<confidence>` 0–100, whole. `<label>` is the rest of the line and may contain spaces; control characters in it are replaced by spaces, so a label can never end the line early or send Ctrl-C. No prediction: `<n> 0 ` (empty label). |
+
+The program reads lines until it gets the answer for its own `<n>`, waiting at most a second.
+Answers to earlier questions that arrive late (for example while the browser was busy loading the
+model) are skipped, so a slow moment cannot leave the program reading old answers. Text typed in
+the console while the program runs ends in `\r`, not `\n`, so it can only arrive stuck to the
+front of an answer line; the program keeps what follows the last `\r`.
+
+A Python program can use the same protocol: the class is visible in the generated code, and *Create
+Python copy* keeps it.
+
+### Loading the model
+
+The setup in the Components list shows where the model comes from, **Start camera** / **Stop
+camera**, **Load model files…**, the camera picture (mirrored, as Teachable Machine shows it), what
+the model sees now, and every label with its score, so creators can copy a label exactly into a
+text block.
+
+| Source | How | Network | Kept |
+| --- | --- | --- | --- |
+| Shareable link | Pasted into the setup block or the Add dialog. Only `https://teachablemachine.withgoogle.com/models/<id>/` is accepted (with or without `https://`, or ending in `model.json` or `metadata.json`). The IDE fetches `model.json`, `metadata.json` and the weights file that `model.json` names, all inside that folder, without cookies or a referrer. Teachable Machine redirects them to `storage.googleapis.com`. | Needed, each time the camera is first started in a visit | The link is saved with the project; the model is downloaded again in a new visit |
+| Downloaded files | **Load model files…**: the zip from **Download my model**, or `model.json`, `metadata.json` and the weights file chosen together | None | This visit only; not saved in the project or the browser |
+
+Before TensorFlow.js sees anything, the files are checked: `model.json` must be a TensorFlow.js
+layers model, `metadata.json` must have labels (pose and audio models are refused by their package
+name), and the model may be at most 30 MB, checked from the zip's directory before it is unpacked
+(QUAL 04). A Teachable Machine image model is about 2 MB.
+
+Each camera picture is prepared as `@teachablemachine/image` 0.8.5 prepares it: the middle square,
+scaled to the model's size (224 unless `metadata.json` says otherwise), mirrored, and pixel values
+from 0–255 turned into −1 to 1 by dividing by 127 and taking away 1. The model looks 10 times a
+second. Pictures are drawn into a canvas in the page and never saved or sent.
 
 ## Do
 
@@ -227,6 +301,8 @@ Errors stop Run; warnings are shown on the block and in the Problems list but al
 | Display SDA or SCL on a pin that cannot do that job (only possible in a changed project file: the dropdowns list suitable pins only) | error |
 | Display SDA and SCL on different I2C buses | error |
 | Two displays on one I2C bus with different pins (a bus drives one pair of pins at a time) | error |
+| More than one Teachable Machine model (the IDE runs one camera, and the questions do not say which model) | error |
+| A model link that is not a Teachable Machine model link | warning |
 | Blocks not joined to the start block, a function or an event (disabled) | warning |
 | Empty input that would silently become 0, False or None | warning |
 | More than one handler for the same event | warning |

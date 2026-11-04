@@ -98,6 +98,7 @@ driving the real IDE against the Pico). See `testing.md`.
 | DEV 04 | Done | `picozero-coverage.md`; picozero pinned; block set versioned. |
 | Core coverage | Done† | All Core blocks run on the Pico (H component cases); physical behaviour with real parts still to check (`compatibility-matrix.md`). |
 | Extended coverage | Partial | Motion sensor blocks added and run on the Pico (H component cases). Touch sensor, external temperature, motors, robot and stepper are later. |
+| Teachable Machine model (draft, not in the requirements) | Draft | Detect blocks for a model's label and confidence, answered by the IDE through the request line protocol (`block-reference.md`). Unit tests for the protocol, files, links and generator; hardware cases added but not run; not tried with a camera. |
 
 ## Blocks and Python
 

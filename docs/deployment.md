@@ -15,6 +15,7 @@ Requirements for the host:
 | Hashed files in `assets/` may be cached for a long time | Their names change with their contents. |
 | Correct `Content-Type` for `.js`, `.css`, `.json`, `.svg`, `.uf2` (`application/octet-stream`) | Standard static hosting does this. |
 | Do not send `Permissions-Policy: serial=()` | That would block Web Serial. |
+| Do not send `Permissions-Policy: camera=()` | That would block the Teachable Machine model's camera. Everything else works without it. |
 
 The IDE can be served from a sub-path (all URLs are relative).
 
@@ -32,6 +33,17 @@ Bundled libraries (picozero, micropython-ssd1306) need no network. Other catalog
 fetched by the browser directly from PyPI (`pypi.org`, `files.pythonhosted.org`); both send
 `Access-Control-Allow-Origin: *`, so no mirror or proxy service is needed. Each download is checked
 against the hash in the catalogue. PyPI receives an ordinary file request and no project code.
+
+### Teachable Machine models
+
+A Teachable Machine model started from its shareable link is downloaded by the browser from
+`teachablemachine.withgoogle.com`, which redirects to `storage.googleapis.com`; both send
+`Access-Control-Allow-Origin: *`. The request carries no cookies and no referrer, and nothing from
+the project. A model loaded from downloaded files needs no network. TensorFlow.js is part of the
+offline copy, so downloaded models work offline. It is one file of 0.84 MB (0.22 MB compressed),
+which takes the offline download from 6.7 MB to 7.6 MB, and it is only loaded when a camera
+starts. The camera needs the browser's permission, asked for the first time **Start camera** is
+chosen. Camera pictures stay in the page: they are not saved or sent anywhere.
 
 ### Moving to a new address
 

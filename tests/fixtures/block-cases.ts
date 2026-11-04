@@ -8,6 +8,9 @@
 // Pico (BLK 09). Each case prints one or more values; `expect` is the
 // printed output (or a RegExp for random results).
 
+import type { RequestHandler } from '../../src/transport/requests';
+import { teachableQuestion } from '../../src/teachable/protocol';
+
 type J = Record<string, unknown>;
 
 export const num = (n: number): J => ({ shadow: { type: 'math_number', fields: { NUM: n } } });
@@ -30,6 +33,8 @@ export interface BlockCase {
   topBlocks?: J[];
   /** Python run on the Pico just before the program, such as a stand-in for hardware that is not attached. */
   prelude?: string;
+  /** Answers the program's requests to the IDE, as the IDE would (src/transport/requests.ts). */
+  answer?: RequestHandler;
   expect: string | RegExp;
 }
 
@@ -413,6 +418,40 @@ export const COMPONENT_CASES: BlockCase[] = [
     topBlocks: [setup('pico_setup_distance', 'c_dist', { TRIGGER: '4', ECHO: '5', MAX: 100 }, 300)],
     statements: [print(blk('pico_distance_cm', comp('c_dist'))), print(blk('pico_distance_valid', comp('c_dist')))],
     expect: 'None\nFalse',
+  },
+  {
+    // The stand-in IDE answers question n with confidence 80 + n, so the
+    // output shows which question each reading came from: a label and a
+    // confidence read together share question 1, and after 0.2 s the next
+    // reading asks question 2.
+    name: 'Teachable Machine model readings come from the IDE, a label and a confidence from one answer',
+    variables: [{ name: 'model', id: 'c_tm', type: 'pico_teachable' }],
+    topBlocks: [setup('pico_setup_teachable', 'c_tm', { LINK: '' }, 300)],
+    answer: (request) => {
+      const n = teachableQuestion(request);
+      return n === null ? null : `${n} ${80 + n} thumbs up`;
+    },
+    statements: [
+      print(blk('pico_teachable_label', comp('c_tm'))),
+      print(blk('pico_teachable_confidence', comp('c_tm'))),
+      { type: 'pico_wait', inputs: { SECONDS: num(0.2) } },
+      print(blk('pico_teachable_confidence', comp('c_tm'))),
+      print(blk('pico_teachable_label', comp('c_tm'))),
+    ],
+    expect: 'thumbs up\n81\n82\nthumbs up',
+  },
+  {
+    // Nothing answers, as after Install to run on power up: the program waits
+    // a second, sees no label and keeps going. With no IDE listening, the
+    // question itself is printed.
+    name: 'Teachable Machine model with no IDE answering sees nothing and does not freeze',
+    variables: [{ name: 'model', id: 'c_tm', type: 'pico_teachable' }],
+    topBlocks: [setup('pico_setup_teachable', 'c_tm', { LINK: '' }, 300)],
+    statements: [
+      print(blk('logic_compare', { OP: 'EQ' }, { A: blk('pico_teachable_label', comp('c_tm')), B: txt('') })),
+      print(blk('pico_teachable_confidence', comp('c_tm'))),
+    ],
+    expect: '\x1e?tm 1\nTrue\n0',
   },
 ];
 

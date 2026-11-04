@@ -17,6 +17,7 @@ import { isAllowedProjectFile, isValidProjectPath } from '../../project/model';
 import { openAddComponent, openComponentHelp } from '../dialogs/components';
 import { COMPONENT_TYPES } from '../../blocks/components';
 import { HEADER } from '../../board/profiles';
+import { TeachablePanel } from '../TeachablePanel';
 
 export function ProjectPanel() {
   const p = project.value;
@@ -149,6 +150,7 @@ function ComponentsView() {
                 <div class="component-name">
                   <strong dir="auto">{c.name}</strong> <span class="muted">{t(type.nameKey)}</span>
                 </div>
+                {type.id === 'teachable' && <TeachablePanel link={c.link ?? ''} />}
                 <div class="component-pins">
                   {type.pins.map((role) => {
                     const gp = c.pins[role.field.toLowerCase()] as number;

@@ -16,6 +16,7 @@ import { BoardFS, type ProgressInfo } from '../board/fs';
 import { identifyBoard, type BoardInfo } from '../board/identify';
 import { setStrayOutputSink, execQuiet } from '../board/protocol';
 import { pyStr } from './bytes';
+import { requestRouter, type RequestHandler } from './requests';
 
 export type ConnectionState = 'disconnected' | 'connecting' | 'ready' | 'busy' | 'running' | 'error';
 
@@ -68,6 +69,8 @@ export class ConnectionManager {
   private running: Promise<RunOutcome> | null = null;
   private runAbort: AbortController | null = null;
   private stopRequested = false;
+  /** Answers requests from programs started with Run, such as a Teachable Machine prediction. */
+  requestHandler: RequestHandler | null = null;
 
   constructor(private readonly console: ConsoleSink) {}
 
@@ -237,7 +240,7 @@ export class ConnectionManager {
         await execQuiet(repl, `__import__('os').chdir(${pyStr(opts.workingDir)})`);
       }
       this.operation.value = null;
-      return await this.runHeld(repl, entrySource, opts.workingDir ? '/' : undefined);
+      return await this.runHeld(repl, entrySource, opts.workingDir ? '/' : undefined, this.requestHandler);
     } catch (err) {
       throw toTransportError(err);
     } finally {
@@ -273,17 +276,25 @@ export class ConnectionManager {
     }
   }
 
-  /** Run code while already holding the connection; Stop can interrupt it. */
-  private async runHeld(repl: RawRepl, code: string, restoreDir?: string): Promise<RunOutcome> {
+  /**
+   * Run code while already holding the connection; Stop can interrupt it.
+   * With a request handler, request lines the program prints are answered
+   * and kept out of the console (RUN 06).
+   */
+  private async runHeld(repl: RawRepl, code: string, restoreDir?: string, handler: RequestHandler | null = null): Promise<RunOutcome> {
     this.state.value = 'running';
     this.stopRequested = false;
     this.runAbort = new AbortController();
+    const output = (text: string) => this.console.write(text, 'output');
+    // Answers are written while the program waits in sys.stdin.readline(); a lost board ends the run anyway.
+    const router = handler ? requestRouter(handler, output, (line) => void repl.sendInput(line).catch(() => undefined)) : null;
     const run = (async (): Promise<RunOutcome> => {
       try {
         const result = await repl.run(code, {
-          onStdout: (text) => this.console.write(text, 'output'),
+          onStdout: router ? router.push : output,
           signal: this.runAbort!.signal,
         });
+        router?.end();
         const interrupted = /KeyboardInterrupt/.test(result.stderr);
         const ending: RunOutcome['ending'] = !result.stderr
           ? 'finished'

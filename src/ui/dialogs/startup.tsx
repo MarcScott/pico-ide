@@ -9,7 +9,7 @@
 
 import { useState } from 'preact/hooks';
 import { Button, Dialog, Notice } from '../kit';
-import { showDialog } from '../../app/state';
+import { generated, project, showDialog } from '../../app/state';
 import { t } from '../../i18n';
 import { formatBytes } from '../../transport/bytes';
 
@@ -28,6 +28,8 @@ function StartupDialog({ plan, close }: { plan: StartupPlanFile[]; close: (v: { 
   const replacing = plan.filter((f) => f.action === 'replace');
   const [backup, setBackup] = useState(true);
   const nothing = plan.every((f) => f.action === 'unchanged');
+  // A Teachable Machine model runs in the IDE, so it sees nothing once the Pico runs on its own.
+  const usesModel = project.value?.mode === 'blocks' && (generated.value?.components ?? []).some((c) => c.type === 'teachable');
   return (
     <Dialog
       title={t('startup.title')}
@@ -40,6 +42,7 @@ function StartupDialog({ plan, close }: { plan: StartupPlanFile[]; close: (v: { 
       }
     >
       <p>{t('startup.intro')}</p>
+      {usesModel && <Notice kind="warning">{t('startup.teachable')}</Notice>}
       {nothing && <Notice kind="info">{t('startup.nothingChanged')}</Notice>}
       <table class="file-table">
         <thead>
