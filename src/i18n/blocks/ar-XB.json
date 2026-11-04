@@ -98,7 +98,7 @@
   "PICO_SETUP_SPEAKER": "‫speaker ‬%1‫ on pin ‬%2",
   "PICO_SETUP_SPEAKER_TOOLTIP": "‫Sets up a speaker or passive buzzer that can play notes.‬",
   "PICO_SETUP_SERVO": "‫servo ‬%1‫ on pin ‬%2",
-  "PICO_SETUP_SERVO_TOOLTIP": "‫Sets up a servo motor. For a small servo, like an SG90, wire red to VBUS (pin 40), brown or black to GND, and signal to the pin. A bigger servo, or more than one, needs its own battery pack. Join the pack's − to GND, and never connect its + to the Pico.‬",
+  "PICO_SETUP_SERVO_TOOLTIP": "‫Sets up a servo motor. For a small servo, like an SG90, wire red to VBUS (pin 40), brown or black to GND, and signal to the pin. A bigger servo, or more than one, needs its own battery pack: red to the pack's +. Join the pack's − to GND, and never connect its + to the Pico.‬",
   "PICO_SETUP_DOUT": "‫digital output ‬%1‫ on pin ‬%2",
   "PICO_SETUP_DOUT_TOOLTIP": "‫Sets up something that you switch on or off, like a relay board.‬",
   "PICO_SETUP_PWMOUT": "‫PWM output ‬%1‫ on pin ‬%2",
