@@ -77,7 +77,7 @@ These need the parts wired up and someone to watch them. Not yet done:
 | HC-SR04P distance sensor (on 3V3, no resistors) | yes | not yet |
 | LED, RGB LED | yes | not yet |
 | Active and passive buzzer, speaker | yes | not yet |
-| Servo (on its own 4×AA NiMH pack, or a small one on VBUS) | yes | not yet |
+| Servo (a small one, such as an SG90, on VBUS; a bigger one on its own 4×AA NiMH pack) | yes | not yet |
 | Digital and PWM outputs (with driver boards) | yes | not yet |
 | SSD1306 OLED display, I2C (micropython-ssd1306) | yes | not yet |
 | Onboard LED, chip temperature | built in | **done** |
