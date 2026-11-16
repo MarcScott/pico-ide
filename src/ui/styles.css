@@ -1741,3 +1741,56 @@ legend {
   border-color: var(--go);
   box-shadow: 0 0 0 3px rgba(23, 115, 58, 0.25);
 }
+
+/* A Teachable Machine model in the Components list: the camera picture and what the model sees. */
+.teachable {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  margin-block: 0.4rem;
+}
+
+.teachable p {
+  margin: 0;
+  /* A model link is one long word. */
+  overflow-wrap: anywhere;
+}
+
+.teachable-video video,
+.teachable-camera {
+  display: block;
+  inline-size: 100%;
+  max-inline-size: 320px;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+  border-radius: var(--radius);
+  background: #000;
+  /* Shown like a mirror, as Teachable Machine shows it; the model sees the same mirrored picture. */
+  transform: scaleX(-1);
+}
+
+/* Keeps the camera's video in the page while the Components list is closed: a video taken out of the page stops. */
+.teachable-parking {
+  position: fixed;
+  inset-block-start: 0;
+  inset-inline-start: 0;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.teachable-sees {
+  font-weight: 600;
+}
+
+.teachable-label {
+  display: inline-block;
+  margin-block: 0.15rem;
+  margin-inline-end: 0.3rem;
+  padding: 0.05rem 0.4rem;
+  background: var(--info-bg);
+  color: var(--info);
+  border-radius: 999px;
+}

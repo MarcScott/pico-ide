@@ -15,6 +15,7 @@ import { t } from '../i18n';
 const PATHS: Record<string, string> = {
   play: 'M8 5v14l11-7z',
   stop: 'M6 6h12v12H6z',
+  camera: 'M17 10.5V7a1 1 0 0 0-1-1H4a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-3.5l4 4v-11z',
   plug: 'M16 7V3h-2v4h-4V3H8v4H6v6l4 4v4h4v-4l4-4V7z',
   unplug: 'M19 3 3 19l1.4 1.4L20.4 4.4zM16 7V3h-2v4h-1.2L18 12.2V7zM8 3H6v4.2L8 9.2zM6 13l4 4v4h4v-4l.6-.6L7 8.8H6z',
   save: 'M17 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V7zm-5 16a3 3 0 1 1 0-6 3 3 0 0 1 0 6zm3-10H5V5h10z',

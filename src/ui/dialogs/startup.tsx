@@ -20,11 +20,12 @@ export interface StartupPlanFile {
   currentSize: number;
 }
 
-export function confirmStartupInstall(plan: StartupPlanFile[]): Promise<{ backup: boolean } | null> {
-  return showDialog<{ backup: boolean } | null>((close) => <StartupDialog plan={plan} close={close} />);
+/** `usesModel`: the program uses a Teachable Machine model, which needs the IDE. */
+export function confirmStartupInstall(plan: StartupPlanFile[], usesModel = false): Promise<{ backup: boolean } | null> {
+  return showDialog<{ backup: boolean } | null>((close) => <StartupDialog plan={plan} usesModel={usesModel} close={close} />);
 }
 
-function StartupDialog({ plan, close }: { plan: StartupPlanFile[]; close: (v: { backup: boolean } | null) => void }) {
+function StartupDialog({ plan, usesModel, close }: { plan: StartupPlanFile[]; usesModel: boolean; close: (v: { backup: boolean } | null) => void }) {
   const replacing = plan.filter((f) => f.action === 'replace');
   const [backup, setBackup] = useState(true);
   const nothing = plan.every((f) => f.action === 'unchanged');
@@ -40,6 +41,7 @@ function StartupDialog({ plan, close }: { plan: StartupPlanFile[]; close: (v: { 
       }
     >
       <p>{t('startup.intro')}</p>
+      {usesModel && <Notice kind="warning">{t('startup.teachable')}</Notice>}
       {nothing && <Notice kind="info">{t('startup.nothingChanged')}</Notice>}
       <table class="file-table">
         <thead>

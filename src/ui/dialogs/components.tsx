@@ -14,9 +14,10 @@ import { showDialog, project } from '../../app/state';
 import { t } from '../../i18n';
 import { COMPONENT_TYPES, componentType, pinSuits, type ComponentType } from '../../blocks/components';
 import { activeWorkspace } from '../../blocks/active';
-import { addComponent, isNameTaken, suggestName, usedPins } from '../../blocks/workspace';
+import { addComponent, countComponents, isNameTaken, suggestName, usedPins } from '../../blocks/workspace';
 import { getProfile, HEADER, i2cFunction, type BoardProfile } from '../../board/profiles';
 import { PicoDiagram, type PinMark } from '../PicoDiagram';
+import { normaliseLink } from '../../teachable/source';
 
 const PWM_TYPES = new Set(['pico_setup_led', 'pico_setup_rgbled', 'pico_setup_speaker', 'pico_setup_servo', 'pico_setup_pwmout']);
 
@@ -110,6 +111,7 @@ function AddComponent({ typeId, ws, close }: { typeId: string; ws: Blockly.Works
   const [max, setMax] = useState(100);
   const [size, setSize] = useState('128x64');
   const [address, setAddress] = useState('0x3C');
+  const [link, setLink] = useState('');
   const [submitted, setSubmitted] = useState(false);
 
   const usesPwm = type.usesPwm || (typeId === 'buzzer' && kind === 'passive');
@@ -128,6 +130,11 @@ function AddComponent({ typeId, ws, close }: { typeId: string; ws: Blockly.Works
       const other = pin ? channels.get(pin.pwm) : undefined;
       if (other && other.gp !== gp) errors.push(t('problem.pwmShared', { pin: `GP${gp}`, otherPin: `GP${other.gp}`, other: other.name, channel: pin!.pwm }));
     }
+  }
+  if (typeId === 'teachable') {
+    // The IDE runs one model with one camera.
+    if (countComponents(ws, typeId)) errors.push(t('problem.teachableOne'));
+    if (link.trim() && !normaliseLink(link)) errors.push(t('problem.teachableLink'));
   }
   if (typeId === 'display') {
     const sda = profile.pins.find((p) => p.gp === pins.SDA);
@@ -157,6 +164,7 @@ function AddComponent({ typeId, ws, close }: { typeId: string; ws: Blockly.Works
       options.SIZE = size;
       options.ADDRESS = address;
     }
+    if (typeId === 'teachable') options.LINK = normaliseLink(link) ?? '';
     addComponent(ws, typeId, trimmed, pins, options);
     close();
   };
@@ -241,6 +249,13 @@ function AddComponent({ typeId, ws, close }: { typeId: string; ws: Blockly.Works
               </label>
             </fieldset>
           )}
+          {typeId === 'teachable' && (
+            <label class="field">
+              <span>{t('component.teachableLink')}</span>
+              <input type="url" dir="ltr" value={link} spellcheck={false} placeholder="https://teachablemachine.withgoogle.com/models/…" onInput={(e) => setLink((e.target as HTMLInputElement).value)} />
+              <span class="muted small">{t('component.teachableLinkHint')}</span>
+            </label>
+          )}
           {typeId === 'distance' && (
             <label class="field">
               <span>{t('component.maxDistance')}</span>
@@ -259,7 +274,7 @@ function AddComponent({ typeId, ws, close }: { typeId: string; ws: Blockly.Works
             </div>
           )}
         </div>
-        <PicoDiagram marks={marks} title={t('diagram.forComponent', { name: trimmed || t(type.nameKey) })} />
+        {!type.computer && <PicoDiagram marks={marks} title={t('diagram.forComponent', { name: trimmed || t(type.nameKey) })} />}
         <div class="dialog-actions">
           <Button label={t('common.cancel')} onClick={() => close()} />
           <Button type="submit" variant="primary" icon="plus" label={t('component.addButton')} />
@@ -292,12 +307,14 @@ export function openComponentHelp(typeId: string, name: string, pins: Record<str
           </ul>
           <h3>{t('component.inPython')}</h3>
           <p class="small">
-            {type.library
-              ? t('component.inPythonTextLibrary', { className: type.className, library: type.library })
-              : t('component.inPythonText', { className: type.className })}
+            {type.computer
+              ? t('component.inPythonTextComputer', { className: type.className })
+              : type.library
+                ? t('component.inPythonTextLibrary', { className: type.className, library: type.library })
+                : t('component.inPythonText', { className: type.className })}
           </p>
         </div>
-        <PicoDiagram marks={marks} />
+        {!type.computer && <PicoDiagram marks={marks} />}
       </div>
     </Dialog>
   ));

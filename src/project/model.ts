@@ -34,6 +34,8 @@ export interface ComponentSummary {
   name: string;
   type: string;
   pins: Record<string, number | string>;
+  /** A Teachable Machine model's shareable link, or '' for a downloaded model. */
+  link?: string;
 }
 
 export interface Project {

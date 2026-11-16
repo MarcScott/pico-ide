@@ -536,7 +536,10 @@ export async function installStartup(): Promise<void> {
       }
       return out;
     });
-    const decision = await confirmStartupInstall(plan);
+    // A Teachable Machine model runs in the IDE, so it sees nothing once the Pico
+    // runs on its own. Found from the code, so a Python copy is warned too.
+    const usesModel = files.some((f) => f.path.endsWith('.py') && /TeachableMachine\(\)/.test(f.content));
+    const decision = await confirmStartupInstall(plan, usesModel);
     if (!decision) return;
     const stamp = new Date().toISOString().replace(/[-:]/g, '').replace('T', '-').slice(0, 13);
     const backupDir = `/backup/${stamp}`;

@@ -33,7 +33,7 @@ function setup(type: string, key: string, varType: string, args: Json[]): Json {
     type,
     message0: msg(key),
     args0: [component([varType]), ...args],
-    style: type.includes('button') || /switch|motion|din|pot|light|distance/.test(type) ? 'detect_blocks' : 'do_blocks',
+    style: type.includes('button') || /switch|motion|din|pot|light|distance|teachable/.test(type) ? 'detect_blocks' : 'do_blocks',
     tooltip: msg(`${key}_TOOLTIP`),
     extensions: ['pico_setup_block'],
   };
@@ -235,6 +235,12 @@ export const BLOCK_DEFINITIONS: Json[] = [
   ]),
   value('pico_distance_cm', 'PICO_DISTANCE_CM', [component(['pico_distance'])], 'Number', 'detect_blocks'),
   value('pico_distance_valid', 'PICO_DISTANCE_VALID', [component(['pico_distance'])], 'Boolean', 'detect_blocks'),
+
+  // A Teachable Machine model runs in the IDE; the link says where to
+  // download it from, and may be empty when a downloaded model is chosen.
+  setup('pico_setup_teachable', 'PICO_SETUP_TEACHABLE', 'pico_teachable', [{ type: 'field_input', name: 'LINK', text: '', spellcheck: false }]),
+  value('pico_teachable_label', 'PICO_TEACHABLE_LABEL', [component(['pico_teachable'])], 'String', 'detect_blocks'),
+  value('pico_teachable_confidence', 'PICO_TEACHABLE_CONFIDENCE', [component(['pico_teachable'])], 'Number', 'detect_blocks'),
 
   // ------------------------------------------------------------ do: onboard LED
   statement('pico_onboard_led', 'PICO_ONBOARD_LED', [dropdown('STATE', ON_OFF)], 'do_blocks'),

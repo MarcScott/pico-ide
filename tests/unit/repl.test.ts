@@ -11,6 +11,7 @@ import type { ByteChannel } from '../../src/transport/channel';
 import { RawRepl } from '../../src/transport/repl';
 import { DeviceExecError, TransportError } from '../../src/transport/errors';
 import { splitReply } from '../../src/board/protocol';
+import { requestRouter } from '../../src/transport/requests';
 
 type Result = { stdout: string; stderr?: string; hang?: boolean };
 
@@ -24,6 +25,9 @@ class FakeBoard implements ByteChannel {
   window = 16;
   pasteHeader: number[] = [];
   stopRunning: (() => void) | null = null;
+  /** What a running program has been sent on its input. */
+  stdin = '';
+  onStdin: ((text: string) => void) | null = null;
   constructor(private readonly program: (code: string) => Result) {}
 
   private emit(text: string | number[]): void {
@@ -87,6 +91,10 @@ class FakeBoard implements ByteChannel {
         return;
       case 'running':
         if (b === 0x03) this.stopRunning?.();
+        else {
+          this.stdin += String.fromCharCode(b);
+          this.onStdin?.(this.stdin);
+        }
         return;
     }
   }
@@ -106,6 +114,12 @@ class FakeBoard implements ByteChannel {
       return;
     }
     finish(r.stdout, r.stderr ?? '');
+  }
+
+  /** End a running program, as if it printed `stdout` and finished. */
+  endRun(stdout: string): void {
+    this.mode = 'raw';
+    this.emit(`${stdout}\x04\x04>`);
   }
 
   async close(): Promise<void> {
@@ -163,6 +177,27 @@ describe('raw REPL protocol', () => {
     const r = await running;
     expect(r.stdout).toBe('tick\r\n');
     expect(r.stderr).toContain('KeyboardInterrupt');
+  });
+
+  test('a running program can ask the IDE a question and read the answer from its input (RUN 06)', async () => {
+    const board = new FakeBoard(() => ({ stdout: 'start\r\n\x1e?tm 1\r\n', hang: true }));
+    const repl = new RawRepl(board);
+    await repl.enterRawRepl();
+    let shown = '';
+    const router = requestRouter(
+      (r) => (r === 'tm 1' ? '1 87 thumbs up' : null),
+      (text) => (shown += text),
+      (line) => void repl.sendInput(line),
+    );
+    board.onStdin = (text) => {
+      if (text.endsWith('\n')) board.endRun(`got ${text.trim()}\r\n`);
+    };
+    const r = await repl.run('program', { onStdout: router.push });
+    router.end();
+    expect(board.stdin).toBe('1 87 thumbs up\n');
+    // The question and the answer stay out of the console; the program's own output does not.
+    expect(shown).toBe('start\r\ngot 1 87 thumbs up\r\n');
+    expect(r.stderr).toBe('');
   });
 
   test('losing the board rejects pending reads with device-lost', async () => {

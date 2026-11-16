@@ -26,6 +26,7 @@ import { serialSupport } from './transport/webserial';
 import { alertDialog, confirm, prompt } from './ui/dialogs/basic';
 import { reconnect } from './app/board';
 import { initEllie } from './app/ellie';
+import { initTeachable } from './app/teachable';
 import { connection } from './app/state';
 
 function installBlocklyDialogs(): void {
@@ -65,6 +66,7 @@ async function boot(): Promise<void> {
   else await newProject({ name: t('project.defaultName'), mode: 'blocks' });
 
   initEllie(connection, consoleModel);
+  initTeachable();
   render(<App />, document.getElementById('app')!);
 
   if (!store.persistent) {

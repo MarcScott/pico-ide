@@ -85,6 +85,7 @@ also the quickest way to get a Pico out of BOOTSEL mode after an interrupted tes
 | Power cycle by unplugging (AT 08, AT 09). AT 08 done on Windows 11. | Tests use `machine.reset()` and closing the port instead |
 | Screen reader pass (AT 12, UX 03) | Needs VoiceOver/NVDA and a person |
 | Child usability evaluation (AT 17) | Needs representative children |
+| Teachable Machine model with a real camera: link and downloaded files, Start and Stop camera, the label and confidence reaching a running program; the camera light going off on Stop camera, when the model's block is deleted, and when another project (or the Python copy) opens, including while the permission prompt is still open; the camera staying on with another sidebar tab open or the IDE's tab hidden, and the label going empty after a second while the tab is hidden | Needs a webcam, a trained model and a person in front of it. The stop rules are unit-tested with a stand-in camera (`teachable-camera.test.ts`); the protocol itself is in the hardware cases (a stand-in answers for the IDE). |
 | Standard non-administrator user, fresh profile (AT 14). Done on Windows 11 in Chrome. | Tests use a fresh Chrome profile on an admin account |
 
 ## Quick manual check in Chrome

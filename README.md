@@ -87,5 +87,6 @@ at build time and shown in the IDE under **More options → About and licences**
 ## Pinned versions
 
 MicroPython 1.29.0, picozero 0.6.1, micropython-ssd1306 0.3, Blockly 13.3.0 (from
-RaspberryPiFoundation/blockly), CodeMirror 6, Preact 11, Vite 8. Exact versions are in
+RaspberryPiFoundation/blockly), CodeMirror 6, Preact 11, Vite 8, TensorFlow.js 4.22.0 (for
+Teachable Machine models). Exact versions are in
 `package.json`, `libraries/recipes/*.json` and `libraries/firmware.json`.

@@ -34,6 +34,7 @@ describe.skipIf(!port)('generated MicroPython runs on the Pico', () => {
       Blockly.serialization.workspaces.load(caseState(c) as never, ws);
       const program = generateProgram(ws);
       output = '';
+      mgr.requestHandler = c.answer ?? null;
       // The prelude runs after the soft reset, so the program itself is sent unchanged.
       const outcome = await mgr.runProgram(program.code, async (ctx) => {
         if (c.prelude) await ctx.repl.exec(c.prelude);

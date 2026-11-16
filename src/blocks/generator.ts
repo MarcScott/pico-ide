@@ -66,6 +66,11 @@ const PICOZERO_NAMES = [
   'SSD1306_I2C',
   'ssd1306',
   'framebuf',
+  // Teachable Machine model
+  'sys',
+  'select',
+  'ticks_ms',
+  'ticks_diff',
 ];
 
 const MARK = '#@@';
@@ -89,6 +94,8 @@ export class MicroPythonGenerator extends PythonGenerator {
   picozero = new Set<string>();
   /** Library modules other than picozero that the program imports. */
   libraries = new Set<string>();
+  /** Helpers that component setup uses, such as a class: they go before the components. */
+  setupHelpers = new Set<string>();
   private marks: string[] = [];
   private radiusName: string | null = null;
 
@@ -105,6 +112,7 @@ export class MicroPythonGenerator extends PythonGenerator {
     this.imports = new Set();
     this.picozero = new Set();
     this.libraries = new Set();
+    this.setupHelpers = new Set();
     this.marks = [];
     this.radiusName = null;
     // Component variables are created by setup blocks, not declared as None.
@@ -218,14 +226,17 @@ export class MicroPythonGenerator extends PythonGenerator {
       setupLines.push(`${MARK}${this.marks.length - 1}\n${name} = ${setupExpression(this, block)}`);
       const pins: Record<string, number> = {};
       for (const role of type.pins) pins[role.field.toLowerCase()] = Number(block.getFieldValue(role.field));
-      components.push({ name: workspace.getVariableMap().getVariableById(id)?.getName() ?? name, type: type.id, pins });
+      const summary: ComponentSummary = { name: workspace.getVariableMap().getVariableById(id)?.getName() ?? name, type: type.id, pins };
+      // The IDE needs the link to load the model; the Pico never sees it.
+      if (type.id === 'teachable') summary.link = String(block.getFieldValue('LINK') ?? '').trim();
+      components.push(summary);
       if (type.category === 'do') outputs = true;
       if (type.id === 'servo') {
         offs.unshift(`${name}.off()`);
       } else if (type.id === 'display') {
         // A display has nothing to release; clearing it is its "off".
         offs.unshift(`${clearDisplayHelper(this)}(${name})`);
-      } else if (type.id !== 'distance') {
+      } else if (type.id !== 'distance' && !type.computer) {
         if (type.category === 'do') offs.unshift(`${name}.off()`);
         releases.unshift(`${name}.close()`);
       }
@@ -275,7 +286,8 @@ export class MicroPythonGenerator extends PythonGenerator {
     const imports = [...this.imports];
     if (this.picozero.size) imports.unshift(`from picozero import ${[...this.picozero].sort().join(', ')}`);
     for (const line of definitions.imports) if (!imports.includes(line)) imports.push(line);
-    if (imports.length) out.push(...imports.sort(importOrder), '');
+    if (imports.length) out.push(...mergeImports(imports).sort(importOrder), '');
+    if (definitions.setupHelpers.length) out.push(...definitions.setupHelpers.flatMap((h) => [h.trimEnd(), '']), '');
     if (setupLines.length) out.push('# Components', ...setupLines, RESET, '');
     if (definitions.variables) out.push('# Variables', definitions.variables, '');
     if (definitions.helpers.length) out.push(...definitions.helpers.flatMap((h) => [h.trimEnd(), '']), '');
@@ -309,8 +321,9 @@ export class MicroPythonGenerator extends PythonGenerator {
 
   usesOnboardLed = false;
 
-  private collectDefinitions(): { imports: string[]; variables: string; helpers: string[]; functions: string[] } {
+  private collectDefinitions(): { imports: string[]; variables: string; setupHelpers: string[]; helpers: string[]; functions: string[] } {
     const imports: string[] = [];
+    const setupHelpers: string[] = [];
     const helpers: string[] = [];
     const functions: string[] = [];
     let variables = '';
@@ -327,11 +340,13 @@ export class MicroPythonGenerator extends PythonGenerator {
         imports.push(def);
       } else if (name.startsWith('%')) {
         functions.push(stripComponentGlobals(def, componentNames));
+      } else if (this.setupHelpers.has(name)) {
+        setupHelpers.push(def);
       } else {
         helpers.push(def);
       }
     }
-    return { imports, variables, helpers, functions };
+    return { imports, variables, setupHelpers, helpers, functions };
   }
 
   private componentPythonNames(): string[] {
@@ -386,6 +401,23 @@ export class MicroPythonGenerator extends PythonGenerator {
       this.currentWorkspace = null;
     }
   }
+}
+
+/** One `from module import …` line per module, such as `from time import sleep, ticks_ms`. */
+function mergeImports(lines: string[]): string[] {
+  const names = new Map<string, Set<string>>();
+  const out: string[] = [];
+  for (const line of lines) {
+    const m = /^from (\S+) import ([\w, ]+)$/.exec(line);
+    if (!m) {
+      out.push(line);
+      continue;
+    }
+    if (!names.has(m[1])) names.set(m[1], new Set());
+    for (const name of m[2].split(',')) names.get(m[1])!.add(name.trim());
+  }
+  for (const [module, set] of names) out.push(`from ${module} import ${[...set].sort().join(', ')}`);
+  return out;
 }
 
 function importOrder(a: string, b: string): number {
@@ -472,6 +504,8 @@ function setupExpression(g: MicroPythonGenerator, block: Blockly.Block): string 
       const address = block.getFieldValue('ADDRESS') === '0x3D' ? '0x3D' : '0x3C';
       return `SSD1306_I2C(${width}, ${height}, I2C(${bus}, sda=Pin(${pin('SDA')}), scl=Pin(${pin('SCL')})), addr=${address})`;
     }
+    case 'pico_setup_teachable':
+      return `${teachableHelper(g)}()`;
   }
   return 'None';
 }
@@ -600,6 +634,8 @@ function installGenerators(gen: MicroPythonGenerator): void {
     const fn = distanceHelpers(g).valid;
     return [`${fn}(${g.componentName(b)})`, Order.FUNCTION_CALL];
   };
+  forBlock['pico_teachable_label'] = (b, g) => [`${g.componentName(b)}.label()`, Order.FUNCTION_CALL];
+  forBlock['pico_teachable_confidence'] = (b, g) => [`${g.componentName(b)}.confidence()`, Order.FUNCTION_CALL];
 
   // Do: onboard LED
   forBlock['pico_onboard_led'] = (b, g) => {
@@ -755,6 +791,75 @@ function distanceHelpers(g: MicroPythonGenerator): { cm: string; valid: string }
 `,
   );
   return { cm, valid };
+}
+
+/**
+ * The Teachable Machine model's class (see src/teachable/protocol.ts). It
+ * prints a numbered question and reads the IDE's one-line answer with
+ * sys.stdin.readline(), which does not echo it to the console. The setup
+ * line makes one, so it goes before the components (setupHelpers).
+ *
+ * A label and a confidence read one after the other come from the same
+ * answer, so "label = thumbs up and confidence > 80" never mixes two
+ * predictions. Their age is counted from when the answer came (or the wait
+ * gave up), not from the question, so a slow answer still pairs up.
+ * poll() gives up after a second, so without the IDE (after Install to run
+ * on power up) the program keeps going and sees no label rather than
+ * freezing. MicroPython turns the \r that ends a line typed in the console
+ * into \n, so typed text arrives as a line of its own and ask() skips it:
+ * text typed before the model is read does not reach input().
+ */
+function teachableHelper(g: MicroPythonGenerator): string {
+  g.useImport('import select');
+  g.useImport('import sys');
+  g.useImport('from time import ticks_diff, ticks_ms');
+  g.setupHelpers.add('TeachableMachine');
+  return g.provideFunction_(
+  'TeachableMachine',
+  `class ${g.FUNCTION_NAME_PLACEHOLDER_}:
+  # Asks Pico Web IDE what its Teachable Machine model sees through the
+  # computer's camera. This only works while the IDE runs the program.
+  # Without it, the label is '' and the confidence is 0.
+  def __init__(self):
+    self.poll = select.poll()
+    self.poll.register(sys.stdin, select.POLLIN)
+    self.question = 0
+    self.asked = None
+    self.answer = ('', 0)
+    self.pair = None
+
+  def ask(self):
+    self.question += 1
+    self.answer = ('', 0)
+    print('\\x1e?tm', self.question)
+    # Wait up to a second for the answer to this question. Skip any
+    # other line, such as a late answer to an earlier question.
+    while self.poll.poll(1000):
+      reply = sys.stdin.readline().rstrip('\\r\\n').split(' ', 2)
+      if len(reply) == 3 and reply[0] == str(self.question):
+        try:
+          self.answer = (reply[2], max(0, min(100, int(reply[1]))))
+        except ValueError:
+          pass
+        break
+    self.asked = ticks_ms()
+
+  def read(self, part):
+    # A label and then a confidence (or a confidence and then a label)
+    # share one answer. Otherwise ask again, at most 10 times a second.
+    age = 0 if self.asked is None else ticks_diff(ticks_ms(), self.asked)
+    if self.asked is None or age > 1000 or (part != self.pair and age >= 100):
+      self.ask()
+    self.pair = None if part == self.pair else 1 - part
+    return self.answer[part]
+
+  def label(self):
+    return self.read(0)
+
+  def confidence(self):
+    return self.read(1)
+`,
+  );
 }
 
 // OLED display helpers. Each is only added to programs that use it.

@@ -47,6 +47,12 @@ export interface ComponentType {
   className: string;
   /** Catalogue library the class comes from, if not picozero. */
   library?: string;
+  /**
+   * True for a part that runs in the IDE on the computer, not on the Pico,
+   * such as a Teachable Machine model. It has no pins and only works while
+   * the IDE runs the program.
+   */
+  computer?: boolean;
   pins: PinRole[];
   /** True if the component uses a PWM channel (pins sharing a channel clash). */
   usesPwm: boolean;
@@ -170,6 +176,24 @@ export const COMPONENT_TYPES: ComponentType[] = [
     addKey: 'component.add.distance',
     helpKey: 'help.component.distance',
     wiringKey: 'wiring.distance',
+  },
+  {
+    // A Teachable Machine image model, run by the IDE with the computer's
+    // camera. The program asks the IDE for its latest prediction
+    // (src/teachable/protocol.ts), so nothing is wired to the Pico.
+    id: 'teachable',
+    varType: 'pico_teachable',
+    category: 'detect',
+    setupBlock: 'pico_setup_teachable',
+    className: 'TeachableMachine',
+    computer: true,
+    pins: [],
+    usesPwm: false,
+    defaultName: 'model',
+    nameKey: 'component.teachable',
+    addKey: 'component.add.teachable',
+    helpKey: 'help.component.teachable',
+    wiringKey: 'wiring.teachable',
   },
   // ---------------------------------------------------------------- Do
   {
