@@ -66,6 +66,8 @@ export class ImportError extends Error {
 
 export interface ImportResult {
   project: Project;
+  /** The id in project.json, if it has one. The imported project has a new id. */
+  sourceId?: string;
   /** Translation keys with parameters for things the user should know. */
   warnings: { key: string; params?: Record<string, string | number> }[];
 }
@@ -81,6 +83,8 @@ export interface ImportOptions {
 interface ProjectJson {
   format: number;
   app?: { name: string; version: string };
+  /** Lets a project saved on the Pico be matched with the one in the browser (FILE 03). */
+  id?: string;
   name: string;
   mode: 'blocks' | 'python';
   entry: string;
@@ -97,13 +101,16 @@ interface ProjectJson {
 }
 
 /**
- * Build the export archive. `generated` holds files produced from blocks
- * (normally main.py) so the export runs without the IDE (MODE 04).
+ * A project's files, by path: project.json, blocks.json for a Blocks project,
+ * the Python files, and `generated`, the files produced from blocks (normally
+ * main.py) so the project runs without the IDE (MODE 04). Export zips these;
+ * saving on the Pico writes them to the project's folder (FILE 03).
  */
-export function exportProject(project: Project, generated: ProjectFile[] = []): Uint8Array {
+export function projectEntries(project: Project, generated: ProjectFile[] = [], opts: { compact?: boolean } = {}): Record<string, Uint8Array> {
   const meta: ProjectJson = {
     format: PROJECT_FORMAT_VERSION,
     app: { name: APP_NAME, version: APP_VERSION },
+    id: project.id,
     name: project.name,
     mode: project.mode,
     entry: project.entry,
@@ -122,11 +129,44 @@ export function exportProject(project: Project, generated: ProjectFile[] = []): 
     'project.json': strToU8(JSON.stringify(meta, null, 2) + '\n'),
   };
   if (project.mode === 'blocks') {
-    entries['blocks.json'] = strToU8(JSON.stringify(project.blocks ?? {}, null, 1) + '\n');
+    // On the Pico, space matters more than being easy to read.
+    entries['blocks.json'] = strToU8(JSON.stringify(project.blocks ?? {}, null, opts.compact ? undefined : 1) + '\n');
   }
   for (const f of [...project.files, ...generated]) entries[f.path] = strToU8(f.content);
+  return entries;
+}
+
+/** Build the export archive (PROJ 01). */
+export function exportProject(project: Project, generated: ProjectFile[] = []): Uint8Array {
+  const entries = projectEntries(project, generated);
   entries['README.txt'] = strToU8(readme(project));
   return zipSync(entries, { level: 6, mtime: new Date(project.updatedAt) });
+}
+
+/**
+ * Open a project from files read out of its folder on the Pico (FILE 04),
+ * by path inside the folder. Checked like an import, and nothing runs. The
+ * project keeps the times it was saved with.
+ */
+export function importFolder(files: Record<string, Uint8Array>): ImportResult {
+  let total = 0;
+  for (const [path, bytes] of Object.entries(files)) {
+    if (!isSafeArchivePath(path)) throw new ImportError('unsafe-path', 'Unsafe file name', { name: path });
+    total += bytes.length;
+    if (bytes.length > LIMITS.fileBytes || total > LIMITS.totalBytes) {
+      throw new ImportError('too-large', 'Project is too large', { limit: LIMITS.totalBytes });
+    }
+  }
+  const metaBytes = files['project.json'];
+  if (!metaBytes) throw new ImportError('not-a-project', 'No project.json found');
+  let meta: ProjectJson;
+  try {
+    meta = JSON.parse(decodeText(metaBytes, 'project.json')) as ProjectJson;
+  } catch (err) {
+    if (err instanceof ImportError) throw err;
+    throw new ImportError('bad-metadata', 'project.json is not valid JSON');
+  }
+  return buildProject(meta, files, '', { keepTimes: true });
 }
 
 function readme(project: Project): string {
@@ -284,7 +324,7 @@ function decodeText(bytes: Uint8Array, name: string): string {
   }
 }
 
-function buildProject(meta: ProjectJson, files: Unzipped, prefix: string, opts: ImportOptions): ImportResult {
+function buildProject(meta: ProjectJson, files: Record<string, Uint8Array>, prefix: string, opts: ImportOptions): ImportResult {
   const warnings: ImportResult['warnings'] = [];
   if (typeof meta.format !== 'number') throw new ImportError('bad-metadata', 'Missing format version');
   if (meta.format > PROJECT_FORMAT_VERSION) {
@@ -358,6 +398,7 @@ function buildProject(meta: ProjectJson, files: Unzipped, prefix: string, opts: 
       updatedAt: opts.keepTimes ? pastTime(meta.updatedAt, now) : now,
       origin: meta.origin,
     },
+    sourceId: typeof meta.id === 'string' && meta.id ? meta.id : undefined,
     warnings,
   };
 }

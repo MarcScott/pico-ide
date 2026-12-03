@@ -49,9 +49,10 @@ Playwright drives the installed Google Chrome. Automation cannot click the brows
 chooser, so `tests/e2e/serial-bridge.ts` replaces `navigator.serial` with an object that forwards
 bytes to the same Pico through Node. Everything above the `SerialPort` object — the IDE's Web
 Serial channel, protocol, board code and interface — is the real code. The suites cover the
-acceptance scenarios AT 01–AT 18 that can be automated. Before the acceptance tests run, the
+acceptance scenarios AT 01–AT 19 that can be automated. Before the acceptance tests run, the
 Pico's own `main.py` and `hello.py` are copied to `tests/.board-backup` and the contents of
-`/backup` are recorded; afterwards the files are put back and anything the tests added is removed.
+`/backup` and `/projects` are recorded; afterwards the files are put back and anything the tests
+added is removed, including the projects AT 08 and AT 19 save on the Pico.
 The copies stay on disk if a run is interrupted or the Pico drops off USB (the startup test calls
 `machine.reset()`), and the next run puts them back before anything else (`global-setup.ts`).
 

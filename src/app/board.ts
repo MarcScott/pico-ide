@@ -4,8 +4,9 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-// Board actions: connect, run, stop, restart, install to run on power up,
-// library installs, and repair after an interrupted transfer.
+// Board actions: connect, run, stop, restart, library installs, and repair
+// after an interrupted transfer. Saving projects on the Pico and choosing what
+// runs on power up are in pico.ts.
 
 import {
   boardLibraries,
@@ -19,6 +20,7 @@ import {
   project,
   reveal,
   settings,
+  picoProjects,
   unfinishedTransfer,
   type JournalRecord,
 } from './state';
@@ -51,10 +53,10 @@ import {
   confirmBoardProfile,
 } from '../ui/dialogs/connection';
 import { showRunProblems, askAboutLibraries, showStopFailed, type LibraryNeed } from '../ui/dialogs/run';
-import { confirmStartupInstall, type StartupPlanFile } from '../ui/dialogs/startup';
 import { confirmLibraryInstall, showLibraryRejection, confirmLibraryRemove } from '../ui/dialogs/libraries';
 import { alertDialog } from '../ui/dialogs/basic';
 import { ellie } from './ellie';
+import { refreshPicoProjects } from './pico';
 
 let lastPort: SerialPort | null = null;
 
@@ -120,12 +122,15 @@ async function afterConnect(guess: BoardProfileId | null, certainty: 'certain' |
   }
   await refreshBoardLibraries();
   await checkUnfinished();
+  // What is saved on this Pico, for the status bar and the Pico files (FILE 03).
+  await refreshPicoProjects().catch(() => undefined);
 }
 
 export async function disconnect(): Promise<void> {
   const wasRunning = connection.state.value === 'running';
   await connection.disconnect();
   boardLibraries.value = null;
+  picoProjects.value = null;
   consoleModel.notice(t(wasRunning ? 'conn.disconnectedRunning' : 'conn.disconnected'), wasRunning ? 'warning' : 'info');
 }
 
@@ -134,6 +139,7 @@ connection.state.subscribe((state) => {
   if (state === 'disconnected' && connection.error.value?.code === 'device-lost') {
     consoleModel.notice(t('conn.err.lost'), 'error');
     boardLibraries.value = null;
+    picoProjects.value = null;
     connection.error.value = null;
   }
 });
@@ -142,7 +148,7 @@ connection.state.subscribe((state) => {
 
 const JOURNAL_KEY = 'current';
 
-class TransferJournal implements InstallJournal {
+export class TransferJournal implements InstallJournal {
   private record: JournalRecord | null = null;
   constructor(private readonly kind: JournalRecord['kind']) {}
   async begin(_kind: string, files: string[], detail: string): Promise<void> {
@@ -209,6 +215,7 @@ async function repairBoard(packages: string[], temps: string[]): Promise<void> {
     await localStore.deleteJournal(JOURNAL_KEY).catch(() => undefined);
     unfinishedTransfer.value = null;
     if (record?.kind === 'startup') consoleModel.notice(t('repair.startupAgain'), 'warning');
+    if (record?.kind === 'save') consoleModel.notice(t('repair.saveAgain', { name: record.detail }), 'warning');
     consoleModel.notice(t('repair.done'), 'success');
   } catch (err) {
     reportBoardError(err, 'repair');
@@ -218,7 +225,7 @@ async function repairBoard(packages: string[], temps: string[]): Promise<void> {
 // ---------------------------------------------------------------- running
 
 /** Libraries a program needs, from its imports (Python) or blocks. */
-function requiredLibraries(p: Project): CatalogueEntry[] {
+export function requiredLibraries(p: Project): CatalogueEntry[] {
   const cat = catalogue.value;
   if (!cat) return [];
   const projectModules = new Set(p.files.filter((f) => f.path.endsWith('.py')).map((f) => f.path.replace(/\.py$/, '').split('/')[0]));
@@ -238,7 +245,7 @@ function requiredLibraries(p: Project): CatalogueEntry[] {
 }
 
 /** Keep the project's dependency list in step with what it uses (PKG 05). */
-function recordDependencies(p: Project, needed: CatalogueEntry[]): void {
+export function recordDependencies(p: Project, needed: CatalogueEntry[]): void {
   const deps: Dependency[] = [...p.dependencies];
   let changed = false;
   for (const e of needed) {
@@ -251,7 +258,7 @@ function recordDependencies(p: Project, needed: CatalogueEntry[]): void {
 }
 
 /** Check libraries on the board before running (PKG 06, AT 05). */
-async function checkLibrariesBeforeRun(p: Project, needed: CatalogueEntry[]): Promise<'ok' | 'cancel'> {
+export async function checkLibrariesBeforeRun(p: Project, needed: CatalogueEntry[]): Promise<'ok' | 'cancel'> {
   if (!needed.length) return 'ok';
   await refreshBoardLibraries();
   const states = boardLibraries.value?.states ?? [];
@@ -286,8 +293,30 @@ async function checkLibrariesBeforeRun(p: Project, needed: CatalogueEntry[]): Pr
   return 'ok';
 }
 
+/**
+ * Check the libraries a saved project needs before it runs on power up. Only
+ * missing ones are offered: that project is not open, so its versions stay as they are.
+ */
+export async function checkLibrariesFor(deps: Dependency[]): Promise<'ok' | 'cancel'> {
+  const cat = catalogue.value;
+  if (!cat || !deps.length) return 'ok';
+  await refreshBoardLibraries();
+  const states = boardLibraries.value?.states ?? [];
+  const needs: LibraryNeed[] = [];
+  for (const dep of deps) {
+    const entry = cat.packages.find((e) => e.id === dep.name);
+    const state = states.find((s) => s.id === dep.name) ?? null;
+    if (entry && state?.status !== 'installed') needs.push({ entry, state, wantedVersion: entry.version });
+  }
+  if (!needs.length) return 'ok';
+  const choice = await askAboutLibraries(needs);
+  if (choice === 'cancel') return 'cancel';
+  if (choice === 'install') for (const need of needs) if (!(await installLibrary(need.entry))) return 'cancel';
+  return 'ok';
+}
+
 /** Connect first if needed. Busy is fine: board operations queue behind each other. */
-async function ensureConnected(): Promise<boolean> {
+export async function ensureConnected(): Promise<boolean> {
   if (connection.isConnected.value) return true;
   if (connection.state.value === 'connecting') return false;
   return connect();
@@ -477,6 +506,8 @@ const FAILED_KEYS = {
   startup: 'op.failed.startup',
   libraryInstall: 'op.failed.libraryInstall',
   libraryRemove: 'op.failed.libraryRemove',
+  save: 'op.failed.save',
+  open: 'op.failed.open',
   upload: 'op.failed.upload',
   read: 'op.failed.read',
   rename: 'op.failed.rename',
@@ -489,84 +520,6 @@ export function reportBoardError(err: unknown, operation: keyof typeof FAILED_KE
   const e = isTransportError(err) ? err : new TransportError('protocol', String((err as Error)?.message ?? err));
   consoleModel.notice(t(FAILED_KEYS[operation], { reason: t(connectionErrorKey(e)) }), 'error');
   if (e.detail && e.code === 'device-error') consoleModel.write(e.detail + '\n', 'error');
-}
-
-// ---------------------------------------------------------------- startup (RUN 03)
-
-/** Files to install for "Install to run on power up". */
-export function startupFiles(p: Project): ProjectFile[] {
-  if (p.mode === 'blocks') {
-    const code = generated.value?.code;
-    return code ? [{ path: 'main.py', content: code }] : [];
-  }
-  const entry = p.files.find((f) => f.path === p.entry);
-  if (!entry) return [];
-  const others = p.files.filter((f) => f.path !== p.entry && f.path !== 'main.py');
-  return [{ path: 'main.py', content: entry.content }, ...others];
-}
-
-export async function fingerprint(files: ProjectFile[]): Promise<string> {
-  return sha256Hex(files.map((f) => `${f.path}\n${f.content}`).join('\u0000'));
-}
-
-export async function installStartup(): Promise<void> {
-  const p = project.value;
-  if (!p) return;
-  if (!(await ensureConnected())) return;
-  if (p.mode === 'blocks' && problems.value.some((x) => x.severity === 'error')) {
-    await showRunProblems(problems.value);
-    return;
-  }
-  const files = startupFiles(p);
-  if (!files.length) return;
-  const needed = requiredLibraries(p);
-  if ((await checkLibrariesBeforeRun(p, needed)) === 'cancel') return;
-  try {
-    const plan: StartupPlanFile[] = await connection.exclusive('op.startup.checking', async (ctx) => {
-      const paths = files.map((f) => '/' + f.path);
-      const hashes = await ctx.fs.hashMany(paths);
-      const stats = await ctx.fs.statMany(paths);
-      const out: StartupPlanFile[] = [];
-      for (const f of files) {
-        const path = '/' + f.path;
-        const data = utf8(f.content);
-        const current = hashes[path];
-        const action = current === null ? 'new' : current === (await sha256Hex(data)) ? 'unchanged' : 'replace';
-        out.push({ path, size: data.length, action, currentSize: stats[path]?.size ?? 0 });
-      }
-      return out;
-    });
-    const decision = await confirmStartupInstall(plan);
-    if (!decision) return;
-    const stamp = new Date().toISOString().replace(/[-:]/g, '').replace('T', '-').slice(0, 13);
-    const backupDir = `/backup/${stamp}`;
-    const journal = new TransferJournal('startup');
-    await connection.exclusive('op.startup.installing', async (ctx) => {
-      const toWrite = plan.filter((f) => f.action !== 'unchanged');
-      await journal.begin('startup', toWrite.map((f) => f.path), p.name);
-      if (decision.backup) {
-        for (const f of plan.filter((x) => x.action === 'replace')) {
-          const old = await ctx.fs.read(f.path);
-          await ctx.fs.write(joinPath(backupDir, f.path), old);
-        }
-      }
-      for (const [i, f] of toWrite.entries()) {
-        ctx.progress({ done: i, total: toWrite.length }, 'op.startup.writing', { name: f.path, n: i + 1, total: toWrite.length });
-        const file = files.find((x) => '/' + x.path === f.path)!;
-        await ctx.fs.write(f.path, utf8(file.content));
-        await journal.fileDone(f.path);
-      }
-      await journal.end();
-    });
-    const fp = await fingerprint(files);
-    updateProject((x) => ({ ...x, installedAt: new Date().toISOString(), installedFingerprint: fp }), { touch: false });
-    if (decision.backup && plan.some((f) => f.action === 'replace')) {
-      consoleModel.notice(t('startup.backedUp', { folder: backupDir }), 'info');
-    }
-    consoleModel.notice(t('startup.done'), 'success');
-  } catch (err) {
-    reportBoardError(err, 'startup');
-  }
 }
 
 // ---------------------------------------------------------------- libraries

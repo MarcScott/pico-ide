@@ -148,6 +148,8 @@ export async function duplicateProject(id: string): Promise<void> {
     exportedAt: undefined,
     installedAt: undefined,
     installedFingerprint: undefined,
+    // A copy is a different project: it is not saved on any Pico yet (FILE 03).
+    savedOnPico: undefined,
   };
   await localStore.putProject(copy);
   await loadProjectList();

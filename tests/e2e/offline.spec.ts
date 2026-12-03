@@ -18,11 +18,11 @@ const BASE = 'http://localhost:4173';
 test.use({ baseURL: BASE, serviceWorkers: 'allow' });
 test.skip(!PORT, 'Set PICO_PORT to run the offline hardware test');
 
-// AT 13 installs a startup program, which replaces the Pico's own main.py. Before that it
-// looks for main.py in the file manager, so put the tests' own there. It also installs
-// picozero and ssd1306, which needs a Pico without copies the IDE did not install.
+// AT 13 saves a project on the Pico to run on power up, which replaces the Pico's own main.py.
+// Before that it looks for main.py in the file manager, so put the tests' own there. It also
+// installs picozero and ssd1306, which needs a Pico without copies the IDE did not install.
 test.beforeAll(async () => {
-  await protectBoardWithoutLibraries(['picozero', 'ssd1306'], ['/main.py', '/hello.py'], ['/backup']);
+  await protectBoardWithoutLibraries(['picozero', 'ssd1306'], ['/main.py', '/hello.py'], ['/backup', '/projects']);
   await putTestMainPy();
 });
 test.afterAll(async () => {
@@ -118,11 +118,12 @@ test('AT 13: prepare, close the browser, and do the whole workflow without a net
     await expect(details).toContainText('Permission is hereby granted');
     await details.getByRole('button', { name: 'Close' }).last().click();
 
-    // Install the Python project as the startup program.
+    // Save the Python project on the Pico and run it on power up.
     await page.getByRole('button', { name: 'More options' }).click();
-    await page.getByRole('menuitem', { name: 'Install to run on power up…' }).click();
-    await page.getByRole('dialog', { name: 'Install to run on power up' }).getByRole('button', { name: 'Install' }).click();
-    await expect(consoleOut(page)).toContainText('Installed. Unplug the Pico');
+    await page.getByRole('menuitem', { name: 'Run on power up…' }).click();
+    await page.getByRole('dialog', { name: 'Run on power up' }).getByRole('button', { name: 'Save…' }).click();
+    await page.getByRole('dialog', { name: 'Save to Pico' }).getByRole('button', { name: 'Save', exact: true }).click();
+    await expect(consoleOut(page)).toContainText('will run when the Pico has power');
 
     // Export, then import the file as a second copy.
     const download = page.waitForEvent('download');

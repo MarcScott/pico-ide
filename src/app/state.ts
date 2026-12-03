@@ -18,6 +18,7 @@ import type { BoardManifest, PackageState } from '../packages/installer';
 import type { GeneratedProgram } from '../blocks/generator';
 import type { Problem } from '../blocks/validate';
 import type { BoardProfileId } from '../board/profiles';
+import type { PicoProjectsScan } from '../board/pico-projects';
 
 export const consoleModel = new ConsoleModel();
 export const connection = new ConnectionManager(consoleModel);
@@ -105,12 +106,18 @@ export const online = signal<boolean>(typeof navigator === 'undefined' ? true : 
 /** Set when an earlier board transfer did not finish (AT 09). */
 export interface JournalRecord {
   id: string;
-  kind: 'install' | 'startup' | 'upload' | 'run';
+  kind: 'install' | 'startup' | 'save' | 'upload' | 'run';
   detail: string;
   files: { path: string; done: boolean }[];
   startedAt: string;
 }
 export const unfinishedTransfer = signal<JournalRecord | null>(null);
+
+/**
+ * The projects saved on the connected Pico and what /main.py runs (FILE 03, RUN 03),
+ * read after connecting and after anything changes them. Null when not known.
+ */
+export const picoProjects = signal<(PicoProjectsScan & { boardId: string }) | null>(null);
 
 export const isRunning = computed(() => connection.state.value === 'running');
 export const canUseBoard = computed(() => connection.state.value === 'ready');
