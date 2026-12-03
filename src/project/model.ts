@@ -64,10 +64,19 @@ export interface Project {
   origin?: { kind: 'python-copy'; sourceId: string; sourceName: string; createdAt: string; fingerprint?: string };
   /** When the project was last exported to a file. */
   exportedAt?: string;
-  /** Last "Install to run on power up": when and a fingerprint of the files. */
+  /** Where this project is saved on each Pico, by the Pico's unique id (FILE 03). */
+  savedOnPico?: Record<string, PicoSave>;
+  /** From "Install to run on power up", before projects were saved in folders. No longer written. */
   installedAt?: string;
   installedFingerprint?: string;
   starter?: string;
+}
+
+export interface PicoSave {
+  /** The project's folder on that Pico, such as /projects/Traffic lights. */
+  folder: string;
+  /** When it was last saved there or opened from there. */
+  at: string;
 }
 
 export function newId(): string {

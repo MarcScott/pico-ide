@@ -6,10 +6,10 @@
 
 // Application shell: toolbar, sidebar, editor, console and status bar.
 
-import { useEffect, useState } from 'preact/hooks';
-import { useComputed } from '@preact/signals';
+import { useEffect } from 'preact/hooks';
 import {
   connection,
+  picoProjects,
   consoleModel,
   dialogs,
   offlineStatus,
@@ -25,7 +25,9 @@ import {
 import { t, formatTime } from '../i18n';
 import { Button, Icon } from './kit';
 import { Menu } from './Menu';
-import { connect, disconnect, fingerprint, installStartup, restartRuntime, run, startupFiles, stop } from '../app/board';
+import { connect, disconnect, restartRuntime, run, stop } from '../app/board';
+import { chooseRunOnPowerUp, openFromPico, saveToPico } from '../app/pico';
+import { picoStatusOf } from '../project/pico';
 import { blocksSourceOf, exportAllProjects, exportCurrentProject, openProject, openPythonCopy, pythonCopyOf, saveNow } from '../app/projects';
 import type { Project } from '../project/model';
 import { Sidebar } from './Sidebar';
@@ -159,6 +161,8 @@ function Toolbar() {
             { label: t('project.rename'), icon: 'edit', onSelect: () => void openRenameProject(), disabled: !p },
             { label: t('project.export'), icon: 'file', onSelect: () => void exportCurrentProject(), disabled: !p },
             { label: t('project.exportAll'), icon: 'file', onSelect: () => void exportAllProjects(), disabled: !p && !projectList.value.length },
+            { label: t('picoSave.menu'), icon: 'save', onSelect: () => void saveToPico(), disabled: !p || busy || isRunning.value, separatorBefore: true },
+            { label: t('picoOpen.menu'), icon: 'download', onSelect: () => void openFromPico(), disabled: busy || isRunning.value },
           ]}
         />
         {p && <ModeSwitch p={p} />}
@@ -183,7 +187,7 @@ function Toolbar() {
           label={t('menu.more')}
           icon="gear"
           items={[
-            { label: t('startup.menu'), icon: 'power', onSelect: () => void installStartup(), disabled: !p || busy || isRunning.value },
+            { label: t('powerUp.menu'), icon: 'power', onSelect: () => void chooseRunOnPowerUp(), disabled: busy || isRunning.value },
             { label: t('run.restart'), icon: 'restart', onSelect: () => void restartRuntime(), disabled: !connected || busy },
             { label: t('firmware.open'), icon: 'chip', onSelect: () => void openFirmwareGuide(), separatorBefore: true },
             { label: t('offline.menu'), icon: 'offline', onSelect: () => void openOfflineDialog() },
@@ -238,20 +242,6 @@ function ModeSwitch({ p }: { p: Project }) {
 function StatusBar() {
   const p = project.value;
   const save = saveState.value;
-  // Remember which install a comparison belongs to, so a result for the previous project is never
-  // shown for the next one.
-  const [onPico, setOnPico] = useState<{ fingerprint: string; current: boolean } | null>(null);
-  const files = useComputed(() => (project.value ? startupFiles(project.value) : []));
-  useEffect(() => {
-    let cancelled = false;
-    const installed = p?.installedFingerprint;
-    if (!installed) return;
-    void fingerprint(files.value).then((fp) => !cancelled && setOnPico({ fingerprint: installed, current: fp === installed }));
-    return () => {
-      cancelled = true;
-    };
-  }, [p?.installedFingerprint, files.value]);
-
   let saveText: string;
   let saveKind: string;
   switch (save.state) {
@@ -279,14 +269,22 @@ function StatusBar() {
       : p.updatedAt > p.exportedAt
         ? t('status.changedSinceExport', { time: formatTime(p.exportedAt) })
         : t('status.exported', { time: formatTime(p.exportedAt) });
-  const install = p?.installedFingerprint && p.installedAt && onPico?.fingerprint === p.installedFingerprint ? { at: p.installedAt, current: onPico.current } : null;
-  const pico = !p
+  // The connected Pico says what is saved on it; otherwise the browser remembers its last save (FILE 03).
+  const scanned = picoProjects.value;
+  const here = scanned && scanned.boardId === connection.board.value?.uniqueId ? scanned : null;
+  const onPico = p ? picoStatusOf(p, here) : null;
+  const pico = !onPico
     ? ''
-    : !install
-      ? t('status.notOnPico')
-      : install.current
-        ? t('status.onPico', { time: formatTime(install.at) })
-        : t('status.changedSinceInstall', { time: formatTime(install.at) });
+    : onPico.kind === 'unknown'
+      ? t('status.picoUnknown')
+      : onPico.kind === 'not-saved'
+        ? t('status.picoNotSaved')
+        : onPico.here
+          ? onPico.kind === 'saved'
+            ? t(onPico.powerUp ? 'status.picoSavedPowerUp' : 'status.picoSaved', { name: onPico.name })
+            : t(onPico.kind === 'changed' ? 'status.picoChanged' : 'status.picoNewer', { name: onPico.name })
+          : t(onPico.kind === 'saved' ? 'status.picoSavedAway' : 'status.picoChangedAway', { name: onPico.name, time: formatTime(onPico.at) });
+  const picoWarning = onPico?.kind === 'changed' || onPico?.kind === 'pico-newer';
   const off = offlineStatus.value;
   const offlineText =
     off.state === 'ready'
@@ -311,7 +309,7 @@ function StatusBar() {
         </span>
       )}
       {p && (
-        <span class={`status-item${install && !install.current ? ' status-warning' : ''}`}>
+        <span class={`status-item${picoWarning ? ' status-warning' : ''}`}>
           <Icon name="power" size={16} />
           {pico}
         </span>

@@ -6,10 +6,12 @@
 
 // Files on the Pico (FILE 01, FILE 02, PKG 08): list, view, upload,
 // download, rename, delete and create folders. Overwrites and deletions are
-// confirmed with their consequences; every write is verified.
+// confirmed with their consequences; every write is verified. Projects saved
+// on the Pico and the main.py that runs one on power up are labelled, and
+// main.py follows its project when that folder is renamed or deleted (FILE 03, RUN 03).
 
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { canUseBoard, connection, consoleModel, project, settings } from '../../app/state';
+import { canUseBoard, connection, consoleModel, picoProjects, project, settings } from '../../app/state';
 import { t } from '../../i18n';
 import { Button, Dialog, Icon, Notice, chooseFiles, downloadBytes } from '../kit';
 import { Menu } from '../Menu';
@@ -23,6 +25,14 @@ import { addFile } from '../../app/projects';
 import { isAllowedProjectFile } from '../../project/model';
 import { checkMpy } from '../../packages/mpy';
 import { saveSettings } from '../../app/settings';
+import { openFromPico, refreshPicoProjects } from '../../app/pico';
+import { PICO_PROJECTS_DIR, STARTUP_PATH, makeLauncher } from '../../project/pico';
+import { utf8 } from '../../transport/bytes';
+
+/** True for paths whose changes affect saved projects or what runs on power up. */
+const affectsProjects = (path: string) => path === STARTUP_PATH || path === PICO_PROJECTS_DIR || path.startsWith(PICO_PROJECTS_DIR + '/');
+/** True if `path` is `folder` or inside it. */
+const within = (path: string, folder: string) => path === folder || path.startsWith(folder + '/');
 
 export function PicoFilesPanel() {
   const [dir, setDir] = useState('/');
@@ -32,6 +42,12 @@ export function PicoFilesPanel() {
   const ready = canUseBoard.value;
   const state = connection.state.value;
   const showHidden = settings.value.showHiddenFiles;
+  const scan = picoProjects.value?.boardId === connection.board.value?.uniqueId ? picoProjects.value : null;
+  const launcher = scan?.startup.kind === 'launcher' ? scan.startup.launcher : null;
+  const savedProject = (e: BoardEntry) => (e.isDir && dirname(e.path) === PICO_PROJECTS_DIR ? (scan?.entries.find((x) => x.path === e.path && x.meta) ?? null) : null);
+  const afterChange = async (...paths: string[]) => {
+    if (paths.some(affectsProjects)) await refreshPicoProjects().catch(() => undefined);
+  };
 
   const refresh = async (path = dir) => {
     if (connection.state.value !== 'ready') return;
@@ -121,6 +137,7 @@ export function PicoFilesPanel() {
     if (done.length) consoleModel.notice(t('picoFiles.uploaded', { files: done.join(', ') }), 'success');
     if (failed.length) consoleModel.notice(t('picoFiles.uploadFailed', { files: failed.join(', ') }), 'error');
     await refresh();
+    await afterChange(...done.map((name) => joinPath(dir, name)));
   };
 
   const openEntry = async (e: BoardEntry) => {
@@ -157,8 +174,14 @@ export function PicoFilesPanel() {
         await alertDialog({ title: t('picoFiles.rename'), message: t('files.exists', { name }), kind: 'error' });
         return;
       }
-      await connection.exclusive('op.files.renaming', (ctx) => ctx.fs.rename(e.path, target));
+      // A project that runs on power up keeps running after its folder is renamed.
+      const follow = launcher && within(launcher.folder, e.path) ? { ...launcher, folder: target + launcher.folder.slice(e.path.length) } : null;
+      await connection.exclusive('op.files.renaming', async (ctx) => {
+        await ctx.fs.rename(e.path, target);
+        if (follow && affectsProjects(follow.folder)) await ctx.fs.write(STARTUP_PATH, utf8(makeLauncher(follow)));
+      });
       await refresh();
+      await afterChange(e.path, target);
     } catch (err) {
       reportBoardError(err, 'rename');
     }
@@ -166,12 +189,17 @@ export function PicoFilesPanel() {
 
   const remove = async (e: BoardEntry) => {
     const special = e.path === '/lib' || e.path === '/main.py' || e.path === '/boot.py' || e.path.startsWith('/.pico-ide');
+    const saved = savedProject(e);
+    // Deleting the project that runs on power up deletes the main.py that runs it too.
+    const stopsPowerUp = !!launcher && e.isDir && within(launcher.folder, e.path);
     const ok = await confirm({
       title: e.isDir ? t('picoFiles.deleteFolderTitle') : t('picoFiles.deleteTitle'),
       message: (
         <>
           <p>{t(e.isDir ? 'picoFiles.deleteFolderMessage' : 'picoFiles.deleteMessage', { name: e.path })}</p>
           {special && <Notice kind="warning">{t(`picoFiles.deleteSpecial.${e.path === '/lib' ? 'lib' : e.path === '/main.py' ? 'main' : e.path === '/boot.py' ? 'boot' : 'ide'}`)}</Notice>}
+          {saved && <Notice kind="info">{t('picoFiles.deleteSpecial.project')}</Notice>}
+          {stopsPowerUp && <Notice kind="warning">{t('picoFiles.deleteSpecial.powerUp')}</Notice>}
         </>
       ),
       confirmLabel: t('picoFiles.delete'),
@@ -179,9 +207,19 @@ export function PicoFilesPanel() {
     });
     if (!ok) return;
     try {
-      await connection.exclusive('op.files.deleting', (ctx) => (e.isDir ? ctx.fs.removeTree(e.path) : ctx.fs.remove(e.path)), { name: e.name });
+      await connection.exclusive(
+        'op.files.deleting',
+        async (ctx) => {
+          if (e.isDir) await ctx.fs.removeTree(e.path);
+          else await ctx.fs.remove(e.path);
+          if (stopsPowerUp) await ctx.fs.removeIfExists(STARTUP_PATH);
+        },
+        { name: e.name },
+      );
       consoleModel.notice(t('picoFiles.deleted', { name: e.path }), 'info');
+      if (stopsPowerUp) consoleModel.notice(t('powerUp.cleared'), 'info');
       await refresh();
+      await afterChange(e.path);
     } catch (err) {
       reportBoardError(err, 'delete');
     }
@@ -204,6 +242,7 @@ export function PicoFilesPanel() {
       }
       await connection.exclusive('op.files.creating', (ctx) => ctx.fs.write(path, new Uint8Array(0)));
       await refresh();
+      await afterChange(path);
     } catch (err) {
       reportBoardError(err, 'create');
     }
@@ -219,6 +258,7 @@ export function PicoFilesPanel() {
     try {
       await connection.exclusive('op.files.creating', (ctx) => ctx.fs.mkdir(joinPath(dir, name)));
       await refresh();
+      await afterChange(joinPath(dir, name));
     } catch (err) {
       reportBoardError(err, 'mkdir');
     }
@@ -263,12 +303,17 @@ export function PicoFilesPanel() {
               <span dir="ltr">{e.name}</span>
               {!e.isDir && <span class="muted small">{formatBytes(e.size)}</span>}
               {e.path === RUN_DIR.split('/').slice(0, 2).join('/') && <span class="badge badge-neutral">{t('picoFiles.ideFolder')}</span>}
+              {e.path === PICO_PROJECTS_DIR && <span class="badge badge-neutral">{t('picoFiles.projectsFolder')}</span>}
+              {savedProject(e) && <span class="badge badge-info">{t(`mode.${savedProject(e)!.meta!.mode}`)}</span>}
+              {launcher && e.isDir && e.path === launcher.folder && <span class="badge badge-ok">{t('picoFiles.runsOnPowerUp')}</span>}
+              {launcher && e.path === STARTUP_PATH && <span class="badge badge-ok">{t('picoFiles.startsProject', { name: basename(launcher.folder) })}</span>}
             </button>
             <Menu
               label={t('files.actionsFor', { name: e.name })}
               icon="menu"
               buttonClass="btn-quiet icon-only small"
               items={[
+                ...(savedProject(e) ? [{ label: t('picoFiles.openProject'), icon: 'folder', onSelect: () => void openFromPico(savedProject(e)!), disabled: !ready }] : []),
                 ...(e.isDir ? [] : [{ label: t('picoFiles.view'), icon: 'file', onSelect: () => void openEntry(e), disabled: !ready }]),
                 ...(e.isDir ? [] : [{ label: t('picoFiles.download'), icon: 'download', onSelect: () => void download(e), disabled: !ready }]),
                 { label: t('picoFiles.rename'), icon: 'edit', onSelect: () => void rename(e), disabled: !ready },

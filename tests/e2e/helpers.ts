@@ -183,7 +183,7 @@ export async function protectBoardWithoutLibraries(names: string[], files: strin
 
 /** Create a new Python project with the given files via the UI. */
 export async function newPythonProject(page: Page, name: string, files: Record<string, string>): Promise<void> {
-  await page.getByRole('button', { name: /Blink an LED|My project|\(Python\)|example|Two Python files|project/ }).first().click();
+  await page.locator('.project-button').click();
   await page.getByRole('menuitem', { name: 'New project' }).click();
   const dialog = page.getByRole('dialog', { name: 'New project' });
   await dialog.getByLabel('Project name').fill(name);

@@ -69,7 +69,7 @@ Web Serial requires a secure context. Service workers can cache an application f
 4. Review any missing libraries and install them onto the Pico.
 5. Choose **Run** and observe the physical components and console output.
 6. Choose **Stop**, revise the program, and run it again.
-7. Save or export the project. Optionally choose **Install to run on power up**.
+7. Save or export the project. Optionally save it on the Pico under its own name, and choose **Run on power up** to pick the saved project that runs when the Pico has power.
 
 The interface must distinguish **saved in this browser**, **exported to a file**, and **uploaded to the Pico**. These are different states.
 
@@ -83,7 +83,7 @@ The interface must distinguish **saved in this browser**, **exported to a file**
 | CON 04 | Must | Serialize REPL commands, file transfers, and library operations so they cannot corrupt one another. Pause incompatible controls while an operation owns the connection. |
 | RUN 01 | Must | Run the selected project entry point on the physical Pico. Show transfer progress, program output, and exceptions. Running must not silently replace the existing startup program. |
 | RUN 02 | Must | Provide Stop and Restart runtime as separate actions. Stop requests an interrupt and reports whether the board acknowledged it. A timeout must offer recovery steps rather than claim success. |
-| RUN 03 | Must | Provide an explicit Install to run on power up action, with a preview of files to replace and an option to back up existing files. Installing creates or updates the startup entry point, normally main.py. |
+| RUN 03 | Must | Provide an explicit Run on power up action that chooses which project saved on the Pico (FILE 03) runs when the Pico has power, or that none does. It writes a short startup entry point, main.py, that runs the chosen project from its own folder in the same way Run does. A main.py the IDE did not make is shown before it is replaced, with an option to back it up. |
 | RUN 04 | Must | After disconnect or reconnect, leave execution under user control. Do not automatically rerun a program or repeat an uncertain write. |
 | RUN 05 | Must | For generated programs, attempt to stop timers and release configured output devices when execution ends or Stop succeeds. Show that closing the tab or losing USB cannot guarantee that hardware has stopped. |
 | RUN 06 | Must | Support a console for output, errors, and interactive MicroPython REPL commands while idle. Handle text input required by a running program. Keep protocol traffic out of the normal console. |
@@ -99,10 +99,12 @@ MicroPython exposes a programmatic raw REPL and a raw paste mode with flow contr
 | PY 03 | Should | Provide completion and reference help for the selected MicroPython firmware and supported libraries. Avoid suggesting unavailable desktop Python APIs as supported features. |
 | FILE 01 | Must | Keep the project file view separate from the Pico file view. Support listing, reading, creating, uploading, downloading, renaming, and deleting board files and folders. |
 | FILE 02 | Must | Make overwrite and delete consequences clear, protect unrelated files, and verify writes before reporting success. On interruption, report which files completed and which need repair. |
+| FILE 03 | Must | Save a project on the Pico under a name the user chooses, as its own folder in `/projects` with the same files as an export: the Python files, project.json, and blocks.json for a Blocks project. Several projects can be saved side by side. A project has at most one folder on each Pico; saving it again updates that folder and removes only files from its earlier save. A name used by a different project is replaced only after the user chooses to, with an option to back it up, and a folder the IDE did not make is never written to. Saving never changes main.py or anything outside the folder. |
+| FILE 04 | Must | Open a project saved on the Pico, including its blocks, without running code or changing the Pico. When this browser already has the same project, ask whether to keep the browser's copy, replace it with the Pico's, or open the Pico's as a new project. |
 | PROJ 01 | Must | Create, rename, duplicate, export, and import projects. Export must contain Python files, Blockly workspace state, component settings, board profile, package versions, and a project format version. |
 | PROJ 02 | Must | Autosave locally and restore the last saved state after reload. Show save status and storage failures. Explain that browser storage can be cleared and offer an export backup. |
 | PROJ 03 | Must | Importing a project must not run code, install dependencies, or modify the Pico. Validate the archive and show unsupported project or block versions without discarding the original file. |
-| PROJ 04 | Must | After offline preparation, reopen the IDE without internet access and use both editors, project save and export, Web Serial, Run and Stop, the console, Pico file operations, startup installation, and bundled or previously saved libraries. See the offline deployment requirements. |
+| PROJ 04 | Must | After offline preparation, reopen the IDE without internet access and use both editors, project save and export, Web Serial, Run and Stop, the console, Pico file operations, saving projects on the Pico and choosing what runs on power up, and bundled or previously saved libraries. See the offline deployment requirements. |
 
 ## Blockly categories and editing
 
@@ -251,7 +253,7 @@ All first release Must requirements need verification. These scenarios establish
 | AT 05 Invalid library | Reject a deliberately incompatible package before changing board files. A version conflict explains the choices. |
 | AT 06 Persistence | Save a block project, reload the browser, and export and import it into a fresh session. Blocks, components, code, and dependency versions are preserved. |
 | AT 07 Mode change | Create an editable Python copy, change it, and verify the original block project remains recoverable and unchanged. |
-| AT 08 Startup | Verify Run leaves an existing main.py intact. Explicitly install the new startup program, power cycle the Pico, and confirm it runs without the IDE. |
+| AT 08 Startup | Verify Run leaves an existing main.py intact. Explicitly choose the project to run on power up, power cycle the Pico, and confirm it runs without the IDE. |
 | AT 09 Recovery | Unplug during a file or library transfer. Preserve the browser project, report incomplete work, reconnect, and repair without silently losing unrelated board files. |
 | AT 10 Stop | Interrupt a normal loop and recover the console. For code that refuses interruption, report the timeout and recovery options. Verify cleanup behaviour for generated output programs. |
 | AT 11 Validation | Reject invalid pins and component name conflicts, flag unconnected required inputs, and distinguish a missing sensor measurement from zero. |
@@ -262,6 +264,7 @@ All first release Must requirements need verification. These scenarios establish
 | AT 16 Offline resilience | Interrupt an application or library update and reopen offline. The last complete version and projects remain usable. Simulate unavailable browser storage or missing offline assets and verify accurate status and recovery instructions. |
 | AT 17 Child usability | Evaluate the core workflow with representative children in the selected age range. Record where labels, help, and recovery steps need improvement before release. |
 | AT 18 Future RTL readiness | Review that locale direction, UI layout, and Blockly direction are configurable through shared mechanisms. Prove direction can be selected independently for UX and blocks while Python editing and preview stay left to right. Complete RTL translation and visual conformance are not first release criteria. |
+| AT 19 Projects on the Pico | Save a Blocks project and a Python project on the Pico under different names, change one and save it again. Saving under a name another project uses asks before replacing it, and a folder the IDE did not make is refused. Open each from the Pico in a fresh browser session with its blocks or files intact. Choose each in turn to run on power up and confirm after a power cycle that the chosen one runs. |
 
 **Release gate:** all first release Must requirements and acceptance scenarios pass on the declared support matrix, or an explicit scope change is recorded before release. Offline core functionality and no accounts or login are hard release requirements. School and portable delivery must pass their additional checks when those phases ship.
 

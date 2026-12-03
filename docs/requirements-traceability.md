@@ -52,9 +52,9 @@ driving the real IDE against the Pico). See `testing.md`.
 | CON 02 | Done | Identifies MicroPython via `sys.implementation` and `os.uname` (H `fs-smoke`, connect), shows firmware, infers the board profile, asks to confirm when uncertain or different. USB IDs only pre-filter the chooser (setting to show all ports). |
 | CON 03 | Done | Actionable messages for permission/policy, missing firmware, unsupported browser, insecure context, busy port, timeouts and unplugging; project untouched (E AT 01, AT 09; U repl "not MicroPython"). |
 | CON 04 | Done | Single operation queue; the lock is held from file copy to program end; controls disabled while busy. |
-| RUN 01 | Done | Runs the entry file through raw paste with project modules copied to `/.pico-ide/run`; progress, output, exceptions; never writes `main.py` (E AT 08 checks the hash). |
+| RUN 01 | Done | Runs the entry file through raw paste with project modules copied to `/.pico-ide/run`; progress, output, exceptions; never writes `main.py` (E AT 08 checks the hash, E AT 19). |
 | RUN 02 | Done | Separate Stop and *Restart MicroPython*; Stop reports whether the board stopped; timeout → recovery dialog (E AT 10, H stubborn). |
-| RUN 03 | Done | Preview of files with new/replace/unchanged, backup option, writes `main.py`; runs after a hardware reset without the IDE (E AT 08). |
+| RUN 03 | Done† | *Run on power up* chooses a project saved on the Pico, or nothing. `/main.py` becomes a short launcher that changes into the project's folder and runs its entry file, as Run does; the IDE reads it back to show which project runs. A `main.py` the IDE did not make is named before it is replaced or deleted, with a backup option. Libraries the chosen project needs are checked first. Runs after a hardware reset without the IDE (U pico, E AT 08, E AT 19). |
 | RUN 04 | Done | Nothing runs on connect or reconnect; repairs are offered, never automatic. |
 | RUN 05 | Done | Generated `finally` switches outputs off (with a PWM settling delay found on hardware) and releases components; verified LED pin low after Stop (H event program, E AT 10). Help and the Stop-failed dialog say closing the tab or losing USB cannot guarantee hardware stops. |
 | RUN 06 | Done | Console runs REPL commands when idle and answers `input()` while running; protocol traffic never shown (E console, input tests). |
@@ -68,10 +68,12 @@ driving the real IDE against the Pico). See `testing.md`.
 | PY 03 | Partial (Should) | Completions for MicroPython 1.29 modules and picozero only; no per-function reference text yet. |
 | FILE 01 | Done | Separate Pico panel: list, view, new file, new folder, upload, download, rename, delete (E files.spec). |
 | FILE 02 | Done | Consequences spelled out before overwrite/delete (special warnings for `main.py`, `boot.py`, `lib`); unrelated files never touched; every write verified by SHA-256; interrupted transfers listed with completed and pending files and repaired (E AT 09). |
+| FILE 03 | Done | *Save to Pico* writes the export's files (project.json with the project's id, compact blocks.json, Python files, generated `main.py`) to `/projects/<name>`. Names: letters in any language, numbers, spaces, `-` and `_`, up to 40 characters; names differing only in capitals count as the same. Saving again updates the folder and removes only files from its last save; a new name moves the folder, so a project has one folder per Pico; another project's name needs *Replace* (backup on by default); a folder the IDE did not make is refused. Writes are hash-checked and journalled. Status bar: saved, changed since saved, or newer on the Pico, read from the Pico itself when connected (U pico, E AT 19). |
+| FILE 04 | Done | *Open from Pico* reads project.json and the files it lists (not files a program saved there), checks them as an import, and opens the project with its id, so saving it again updates the same folder. If this browser already has that project, asks: open the browser's, open the Pico's as a copy, or replace (U pico, E AT 19). |
 | PROJ 01 | Done | Create, rename, duplicate, export, import; export contains Python files, blocks state, component settings, board, dependency versions, format/block/generator versions (U archive). *Export all projects* writes every project's export to one file with its own versioned manifest, to move projects to another web address or computer. Import takes that file, or several project files at once, and reports in one message how many were imported and which were skipped and why (U archive, E projects.spec). |
 | PROJ 02 | Done | Autosave within ~0.5 s; restored after reload; save status and storage failures shown; explains that browser data can be cleared and offers export (E AT 06, performance). |
 | PROJ 03 | Done | Import never runs code, installs or touches the Pico; validates the zip; newer formats and unknown blocks are refused with a message and the file is unchanged (U archive, U blocks). |
-| PROJ 04 | Done | Offline: both editors, save and export, Web Serial, Run/Stop, console, Pico files, startup install, bundled libraries (E offline). |
+| PROJ 04 | Done | Offline: both editors, save and export, Web Serial, Run/Stop, console, Pico files, saving on the Pico to run on power up, bundled libraries (E offline). |
 
 ## Blocks
 
@@ -158,12 +160,13 @@ driving the real IDE against the Pico). See `testing.md`.
 | AT 10 | Done | E acceptance, H. |
 | AT 11 | Done | E acceptance, U blocks, H distance sensor. |
 | AT 12 | Partial | Keyboard workflow and performance pass; screen reader announcements not yet checked with a screen reader. |
-| AT 13 | Done | E offline: prepares, closes the browser, reopens it with no network, then edits blocks and Python, runs and stops, uses the console and file manager, installs both bundled libraries and a startup program, and exports and imports a project. |
+| AT 13 | Done | E offline: prepares, closes the browser, reopens it with no network, then edits blocks and Python, runs and stops, uses the console and file manager, installs both bundled libraries, saves a project on the Pico to run on power up, and exports and imports a project. |
 | AT 14 | Partial | Fresh profile with no account or install; not yet run as a standard non-admin OS user. |
 | AT 15 | Done | E ui. |
 | AT 16 | Done | E offline. |
 | AT 17 | Open | Needs children aged 8–12. |
 | AT 18 | Done | E ui. |
+| AT 19 | Done† | E pico-projects: a Blocks and two Python projects saved side by side, one changed and saved again, a clash and a folder the IDE did not make refused, all opened in a fresh browser, and each chosen in turn to run on power up. Uses `machine.reset()` instead of unplugging. |
 
 ## Remaining implementation choices
 

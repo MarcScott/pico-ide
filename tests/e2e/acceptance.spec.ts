@@ -6,7 +6,8 @@
 
 // First-release acceptance scenarios against a real Pico, through the real
 // interface. The Pico's own main.py and hello.py are copied to disk first and
-// put back afterwards, even if a run is interrupted (see protectBoard).
+// put back afterwards, and projects the tests save in /projects are removed,
+// even if a run is interrupted (see protectBoard).
 import { test, expect, type Page } from '@playwright/test';
 import { installSerialBridge, type Bridge } from './serial-bridge';
 import { PORT, connect, consoleOut, newPythonProject, newStarterProject, protectBoard, putTestMainPy, restoreBoard, run, setEditorText, status, waitForPort, withBoard } from './helpers';
@@ -15,7 +16,7 @@ test.skip(!PORT, 'Set PICO_PORT to run the acceptance tests');
 test.describe.configure({ mode: 'serial' });
 
 test.beforeAll(async () => {
-  await protectBoard(['/main.py', '/hello.py', '/ran.txt'], ['/backup']);
+  await protectBoard(['/main.py', '/hello.py', '/ran.txt'], ['/backup', '/projects']);
 });
 
 test.afterAll(async () => {
@@ -104,7 +105,7 @@ test('AT 10: Stop interrupts a loop and switches off generated outputs', async (
   await expect(consoleOut(page)).toContainText(">>> __import__('machine').Pin('LED').value()\n0");
 });
 
-test('AT 08: Run leaves main.py intact; Install to run on power up replaces it with a backup', async ({ page, context }) => {
+test('AT 08: Run leaves main.py intact; Run on power up saves the project and runs it after a restart', async ({ page, context }) => {
   await putTestMainPy();
   const original = await withBoard((fs) => fs.hash('/main.py'));
   await start(page, context);
@@ -122,18 +123,25 @@ test('AT 08: Run leaves main.py intact; Install to run on power up replaces it w
   expect(await withBoard((fs) => fs.hash('/main.py'))).toBe(original);
   await withBoard((fs) => fs.removeIfExists('/.pico-ide/run/ran.txt'));
 
+  // Run on power up offers to save this project on the Pico first (RUN 03, FILE 03).
   await connect(page);
+  await expect(page.locator('.statusbar')).toContainText('Not saved on this Pico');
   await page.getByRole('button', { name: 'More options' }).click();
-  await page.getByRole('menuitem', { name: 'Install to run on power up…' }).click();
-  const dialog = page.getByRole('dialog', { name: 'Install to run on power up' });
-  await expect(dialog).toContainText('/main.py');
-  await expect(dialog).toContainText('replace');
-  await expect(dialog.getByLabel('Keep a copy of the old files in a backup folder on the Pico')).toBeChecked();
-  await dialog.getByRole('button', { name: 'Install' }).click();
-  await expect(consoleOut(page)).toContainText('Installed. Unplug the Pico');
-  await expect(page.locator('.statusbar')).toContainText('On the Pico, runs on power up');
+  await page.getByRole('menuitem', { name: 'Run on power up…' }).click();
+  const chooser = page.getByRole('dialog', { name: 'Run on power up' });
+  await expect(chooser).toContainText('Now the Pico runs its own main.py');
+  await expect(chooser.getByRole('radio', { name: /Startup test/ })).toBeChecked();
+  await chooser.getByRole('button', { name: 'Save…' }).click();
+  const save = page.getByRole('dialog', { name: 'Save to Pico' });
+  await expect(save.getByLabel('Name on the Pico')).toHaveValue('Startup test');
+  await expect(save.getByLabel('Run this project when the Pico has power')).toBeChecked();
+  await expect(save).toContainText('The Pico’s own main.py will be replaced.');
+  await expect(save.getByLabel('Keep a copy of the old main.py in a backup folder on the Pico')).toBeChecked();
+  await save.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(consoleOut(page)).toContainText('“Startup test” will run when the Pico has power.');
+  await expect(page.locator('.statusbar')).toContainText('Saved on this Pico as “Startup test”, runs on power up');
 
-  // Restart the Pico (as if power cycled) and check the program ran by itself.
+  // Restart the Pico (as if power cycled) and check the program ran by itself, in its own folder.
   const input = page.getByLabel('Type a MicroPython command and press Enter');
   await input.fill("__import__('machine').reset()");
   await input.press('Enter');
@@ -141,9 +149,9 @@ test('AT 08: Run leaves main.py intact; Install to run on power up replaces it w
   await waitForPort();
   await page.waitForTimeout(1500); // let the startup program finish before Ctrl-C
   const ran = await withBoard(async (fs) => {
-    const data = await fs.read('/ran.txt');
+    const data = await fs.read('/projects/Startup test/ran.txt');
     const backups = await fs.list('/backup');
-    const backedUp = await fs.hash(`${backups[0].path}/main.py`);
+    const backedUp = await fs.hash(`${backups[backups.length - 1].path}/main.py`);
     return { text: new TextDecoder().decode(data), backedUp };
   });
   expect(ran.text).toBe('started without the IDE');
