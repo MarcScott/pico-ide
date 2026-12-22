@@ -24,6 +24,7 @@ class FakeBoard implements ByteChannel {
   window = 16;
   pasteHeader: number[] = [];
   stopRunning: (() => void) | null = null;
+  dropOnReset = false;
   constructor(private readonly program: (code: string) => Result) {}
 
   private emit(text: string | number[]): void {
@@ -53,6 +54,13 @@ class FakeBoard implements ByteChannel {
         } else if (b === 0x03) this.emit('\r\n>>> ');
         return;
       case 'raw':
+        if (b === 0x04 && this.code.length === 0 && this.dropOnReset) {
+          // A soft reset that changes the USB setup back: the port drops
+          // before the board's replies reach it.
+          this.dropOnReset = false;
+          this.unplug();
+          return;
+        }
         if (this.pasteHeader.length || b === 0x05) {
           this.pasteHeader.push(b);
           if (this.pasteHeader.length === 3) {
@@ -116,6 +124,13 @@ class FakeBoard implements ByteChannel {
     this.isOpen = false;
     this.onClose?.(new Error('lost'));
   }
+
+  /** The same board's port, back after a USB re-enumeration. */
+  async comeBack(afterMs: number): Promise<ByteChannel> {
+    await new Promise((r) => setTimeout(r, afterMs));
+    this.isOpen = true;
+    return this;
+  }
 }
 
 describe('raw REPL protocol', () => {
@@ -175,6 +190,51 @@ describe('raw REPL protocol', () => {
     const err = await running.catch((e) => e);
     expect(err).toBeInstanceOf(TransportError);
     expect((err as TransportError).code).toBe('device-lost');
+  });
+
+  test('a running program keeps going when the port drops and comes back (USB re-enumeration)', async () => {
+    const board = new FakeBoard(() => ({ stdout: 'tick\r\n', hang: true }));
+    const repl = new RawRepl(board);
+    const phases: string[] = [];
+    repl.onRejoin = (phase) => phases.push(phase);
+    repl.rejoin = () => board.comeBack(30);
+    await repl.enterRawRepl();
+    const running = repl.run('while True: pass');
+    await new Promise((r) => setTimeout(r, 10));
+    board.unplug();
+    expect(repl.isLost).toBe(false);
+    expect(repl.isRejoining).toBe(true);
+    // Stop waits for the port to come back, then interrupts the program.
+    await repl.sendInterrupt();
+    const r = await running;
+    expect(r.stderr).toContain('KeyboardInterrupt');
+    expect(phases).toEqual(['started', 'done']);
+  });
+
+  test('a soft reset that makes the port drop finds the raw REPL prompt again', async () => {
+    const board = new FakeBoard(() => ({ stdout: 'ok\r\n' }));
+    const repl = new RawRepl(board);
+    repl.rejoin = () => board.comeBack(30);
+    await repl.enterRawRepl();
+    board.dropOnReset = true;
+    await repl.softReset(undefined, 2000);
+    expect(repl.inRawRepl).toBe(true);
+    expect((await repl.exec('print("ok")')).stdout).toBe('ok\r\n');
+  });
+
+  test('a port that does not come back is lost', async () => {
+    const board = new FakeBoard(() => ({ stdout: '', hang: true }));
+    const repl = new RawRepl(board);
+    const lost: Error[] = [];
+    repl.onLost = (e) => lost.push(e);
+    repl.rejoin = async () => null;
+    await repl.enterRawRepl();
+    const running = repl.run('while True: pass');
+    await new Promise((r) => setTimeout(r, 10));
+    board.unplug();
+    const err = await running.catch((e) => e);
+    expect((err as TransportError).code).toBe('device-lost');
+    expect(lost).toHaveLength(1);
   });
 
   test('a board that never answers is reported as not MicroPython', async () => {

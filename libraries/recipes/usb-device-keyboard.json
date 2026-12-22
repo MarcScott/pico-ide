@@ -1,0 +1,46 @@
+{
+  "id": "usb-device-keyboard",
+  "name": "usb-device-keyboard",
+  "version": "0.1.1",
+  "summary": "Makes the Pico act as a USB keyboard for the computer it is plugged into, from MicroPython's own library collection. Used by the keyboard blocks.",
+  "license": "MIT",
+  "licenseFrom": "micropython-lib-1.29.0/LICENSE",
+  "homepage": "https://github.com/micropython/micropython-lib/tree/v1.29.0/micropython/usb",
+  "source": {
+    "type": "micropython-lib",
+    "project": "usb-device-keyboard",
+    "filename": "micropython-lib-1.29.0.tar.gz",
+    "url": "https://github.com/micropython/micropython-lib/archive/refs/tags/v1.29.0.tar.gz",
+    "sha256": "e703a541c7b06274ca0de2963be6c7460f49dd944f3cd732fcfba4852cb790eb"
+  },
+  "files": [
+    {
+      "from": "micropython-lib-1.29.0/micropython/usb/usb-device/usb/device/__init__.py",
+      "to": "/lib/usb/device/__init__.py",
+      "sha256": "c8d3315a67057aa55ba5addb3dc28a690bb468c1f518d17e89d8679bed098a10"
+    },
+    {
+      "from": "micropython-lib-1.29.0/micropython/usb/usb-device/usb/device/core.py",
+      "to": "/lib/usb/device/core.py",
+      "sha256": "b1402506cda2ac3dbd0d488d63fc9c1cd9c1d62c35cf3ffabb4d37e85941db8b"
+    },
+    {
+      "from": "micropython-lib-1.29.0/micropython/usb/usb-device-hid/usb/device/hid.py",
+      "to": "/lib/usb/device/hid.py",
+      "sha256": "16a5226a9d7909f2de54b339f49ec5f119fc0c6ea2467b4163cc11719efbcdc8"
+    },
+    {
+      "from": "micropython-lib-1.29.0/micropython/usb/usb-device-keyboard/usb/device/keyboard.py",
+      "to": "/lib/usb/device/keyboard.py",
+      "sha256": "8e6fd53c299a34b5f7d8ee6b6d66cbbb726bea5cbe6515299e7ca182517717b6"
+    }
+  ],
+  "provides": ["usb"],
+  "dependencies": [],
+  "boards": ["pico", "pico_w", "pico2", "pico2_w"],
+  "micropython": "1.23.0",
+  "bundled": true,
+  "tested": [],
+  "exampleNeeds": "Nothing extra. While the example runs, the Pico types into whichever window is active on the computer, so click into an empty text editor first. The USB connection drops for a moment when the keyboard starts; Pico Web IDE reconnects by itself.",
+  "example": "import usb.device\nfrom usb.device.keyboard import KeyboardInterface, KeyCode\nfrom time import sleep\n\n# Act as a USB keyboard as well as the USB serial port the IDE uses.\nkeyboard = KeyboardInterface()\nusb.device.get().init(keyboard, builtin_driver=True)\nwhile not keyboard.is_open():\n    sleep(0.1)\n\nsleep(3)  # time to click into a text editor\nfor key in (KeyCode.H, KeyCode.I, KeyCode.ENTER):\n    keyboard.send_keys([key])  # press\n    keyboard.send_keys([])  # release\nprint('Typed hi')\n"
+}

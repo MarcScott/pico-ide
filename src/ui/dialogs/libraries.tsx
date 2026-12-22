@@ -168,7 +168,7 @@ function Details({ entry, close }: { entry: CatalogueEntry; close: () => void })
         <dd dir="ltr">{entry.license}</dd>
         <dt>{t('lib.details.source')}</dt>
         <dd dir="ltr">
-          PyPI: {entry.source.project} ({entry.source.filename}, SHA-256 {entry.source.sha256.slice(0, 12)}…)
+          {entry.source.type === 'micropython-lib' ? 'micropython-lib' : 'PyPI'}: {entry.source.project} ({entry.source.filename}, SHA-256 {entry.source.sha256.slice(0, 12)}…)
         </dd>
         <dt>{t('lib.details.homepage')}</dt>
         <dd dir="ltr">

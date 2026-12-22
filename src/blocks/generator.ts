@@ -33,6 +33,10 @@ export interface GeneratedProgram {
   components: ComponentSummary[];
   hasEvents: boolean;
   keepsRunning: boolean;
+  /** The program makes the Pico act as a USB keyboard, which makes its serial port drop and come back. */
+  usesKeyboard: boolean;
+  /** The program notices keys pressed on the computer, which the IDE sends while it runs. */
+  listensForKeys: boolean;
   /** 1-based line of `try:`, or 0. An interrupt before it skips the cleanup. */
   tryLine: number;
 }
@@ -66,6 +70,13 @@ const PICOZERO_NAMES = [
   'SSD1306_I2C',
   'ssd1306',
   'framebuf',
+  // Keyboard and computer keys
+  'usb',
+  'KeyboardInterface',
+  'KeyCode',
+  'select',
+  'sys',
+  'Timer',
 ];
 
 const MARK = '#@@';
@@ -91,6 +102,9 @@ export class MicroPythonGenerator extends PythonGenerator {
   libraries = new Set<string>();
   private marks: string[] = [];
   private radiusName: string | null = null;
+  /** Python names of the keyboard and the computer's keys, once a block uses them. */
+  private keyboardName: string | null = null;
+  private computerKeysName: string | null = null;
 
   constructor() {
     super('MicroPython');
@@ -107,6 +121,8 @@ export class MicroPythonGenerator extends PythonGenerator {
     this.libraries = new Set();
     this.marks = [];
     this.radiusName = null;
+    this.keyboardName = null;
+    this.computerKeysName = null;
     // Component variables are created by setup blocks, not declared as None.
     const declared: string[] = [];
     for (const v of Blockly.Variables.allUsedVarModels(workspace)) {
@@ -190,6 +206,31 @@ export class MicroPythonGenerator extends PythonGenerator {
     return this.radiusName;
   }
 
+  /** The Python name of the USB keyboard the Pico acts as. It is made when the program starts. */
+  keyboard(): string {
+    if (!this.keyboardName) {
+      this.useImport('import usb.device');
+      this.useImport('from usb.device.keyboard import KeyboardInterface, KeyCode');
+      this.useImport('from time import sleep');
+      this.libraries.add('usb');
+      keyboardClass(this);
+      this.keyboardName = this.nameDB_!.getDistinctName('keyboard', Blockly.Names.NameType.VARIABLE);
+    }
+    return this.keyboardName;
+  }
+
+  /** The Python name of the keys pressed on the computer. They are read from when the program starts. */
+  computerKeys(): string {
+    if (!this.computerKeysName) {
+      this.useImport('import select');
+      this.useImport('import sys');
+      this.useImport('from machine import Timer');
+      computerKeysClass(this);
+      this.computerKeysName = this.nameDB_!.getDistinctName('computer_keys', Blockly.Names.NameType.VARIABLE);
+    }
+    return this.computerKeysName;
+  }
+
   /** Generate the whole program. */
   generate(workspace: Blockly.Workspace): GeneratedProgram {
     this.init(workspace);
@@ -254,6 +295,9 @@ export class MicroPythonGenerator extends PythonGenerator {
       offs.push('pico_led.off()');
     }
     const cleanup = [...offs];
+    // Never leave a key held down on the computer.
+    if (this.keyboardName) cleanup.unshift(`${this.keyboardName}.let_go_all()`);
+    if (this.computerKeysName) releases.push(`${this.computerKeysName}.close()`);
     if (pwmOutputs) {
       this.useImport('from time import sleep');
       cleanup.push('sleep(0.05)  # let PWM outputs reach zero before releasing them');
@@ -280,6 +324,10 @@ export class MicroPythonGenerator extends PythonGenerator {
     if (definitions.variables) out.push('# Variables', definitions.variables, '');
     if (definitions.helpers.length) out.push(...definitions.helpers.flatMap((h) => [h.trimEnd(), '']), '');
     if (definitions.functions.length) out.push(...definitions.functions.flatMap((f) => [f.trimEnd(), RESET, '']), '');
+    const computer: string[] = [];
+    if (this.keyboardName) computer.push(`${this.keyboardName} = ${keyboardClass(this)}()`);
+    if (this.computerKeysName) computer.push(`${this.computerKeysName} = ${computerKeysClass(this)}()`);
+    if (computer.length) out.push('# The computer', ...computer, '');
     if (events.length) out.push('# Events', ...events.flatMap((e) => [e.trimEnd(), RESET, '']));
     out.push('# Program');
     if (cleanup.length) {
@@ -303,6 +351,8 @@ export class MicroPythonGenerator extends PythonGenerator {
       components,
       hasEvents: events.length > 0,
       keepsRunning,
+      usesKeyboard: this.keyboardName !== null,
+      listensForKeys: this.computerKeysName !== null,
       tryLine: cleanup.length ? code.split('\n').indexOf('try:') + 1 : 0,
     };
   }
@@ -485,13 +535,31 @@ const EVENT_PROPERTY: Record<string, Record<string, string>> = {
   pico_event_din: { active: 'when_activated', inactive: 'when_deactivated' },
 };
 
-function eventHandler(g: MicroPythonGenerator, block: Blockly.Block): string {
+/** How an event handler is attached: `bind(handler)` gives the line that attaches it. */
+interface EventBinding {
+  /** Name for the handler function. */
+  name: string;
+  bind: (handler: string) => string;
+}
+
+function eventBinding(g: MicroPythonGenerator, block: Blockly.Block): EventBinding | null {
+  if (block.type === 'pico_event_key') {
+    const key = block.getFieldValue('KEY') ?? 'space';
+    const keys = g.computerKeys();
+    return { name: `key_${key}_pressed`, bind: (handler) => `${keys}.when_pressed(${g.quote_(key)}, ${handler})` };
+  }
   const id = block.getFieldValue('COMPONENT');
-  if (!id) return '';
+  if (!id) return null;
   const component = g.getVariableName(id);
   const event = block.getFieldValue('EVENT');
   const property = EVENT_PROPERTY[block.type]?.[event];
-  if (!property) return '';
+  if (!property) return null;
+  return { name: `${component}_${event}`, bind: (handler) => `${component}.${property} = ${handler}` };
+}
+
+function eventHandler(g: MicroPythonGenerator, block: Blockly.Block): string {
+  const binding = eventBinding(g, block);
+  if (!binding) return '';
   let body = g.statementToCode(block, 'DO');
   const comment = block.getCommentText();
   const commentCode = comment ? g.prefixLines(comment + '\n', '# ') : '';
@@ -503,16 +571,16 @@ function eventHandler(g: MicroPythonGenerator, block: Blockly.Block): string {
   const link = only && !only.getNextBlock() ? bareCall(body) : null;
   if (only && link) {
     const comments = link.comments.map((c) => c + '\n').join('');
-    return `${g.markBlock(block)}${commentCode}${comments}${g.markBlock(only)}${component}.${property} = ${link.target}\n`;
+    return `${g.markBlock(block)}${commentCode}${comments}${g.markBlock(only)}${binding.bind(link.target)}\n`;
   }
 
-  const fn = g.nameDB_!.getDistinctName(`${component}_${event}`, Blockly.Names.NameType.PROCEDURE);
+  const fn = g.nameDB_!.getDistinctName(binding.name, Blockly.Names.NameType.PROCEDURE);
   const globals = Blockly.Variables.allUsedVarModels(block.workspace)
     .filter((v) => !COMPONENT_VAR_TYPES.has(v.getType()))
     .map((v) => g.getVariableName(v.getId()));
   if (!body) body = g.PASS;
   const globalLine = globals.length ? `${g.INDENT}global ${globals.join(', ')}\n` : '';
-  return `${g.markBlock(block)}${commentCode}def ${fn}():\n${globalLine}${body}\n${component}.${property} = ${fn}\n`;
+  return `${g.markBlock(block)}${commentCode}def ${fn}():\n${globalLine}${body}\n${binding.bind(fn)}\n`;
 }
 
 /**
@@ -600,6 +668,21 @@ function installGenerators(gen: MicroPythonGenerator): void {
     const fn = distanceHelpers(g).valid;
     return [`${fn}(${g.componentName(b)})`, Order.FUNCTION_CALL];
   };
+
+  // Detect: keys pressed on the computer
+  forBlock['pico_key_pressed'] = (b, g) => [`${g.computerKeys()}.is_pressed(${g.quote_(b.getFieldValue('KEY') ?? 'space')})`, Order.FUNCTION_CALL];
+
+  // Do: act as a USB keyboard
+  forBlock['pico_keyboard_type'] = (b, g) => {
+    const text = g.valueToCode(b, 'TEXT', Order.NONE) || "''";
+    return `${g.keyboard()}.type(${text})\n`;
+  };
+  forBlock['pico_keyboard_press'] = (b, g) => `${g.keyboard()}.press(${keyCode(b.getFieldValue('KEY'))})\n`;
+  forBlock['pico_keyboard_shortcut'] = (b, g) =>
+    `${g.keyboard()}.press(${keyCode(b.getFieldValue('MODIFIER'))}, ${keyCode(b.getFieldValue('KEY'))})\n`;
+  forBlock['pico_keyboard_hold'] = (b, g) => `${g.keyboard()}.hold(${keyCode(b.getFieldValue('KEY'))})\n`;
+  forBlock['pico_keyboard_release'] = (b, g) => `${g.keyboard()}.let_go(${keyCode(b.getFieldValue('KEY'))})\n`;
+  forBlock['pico_keyboard_release_all'] = (_b, g) => `${g.keyboard()}.let_go_all()\n`;
 
   // Do: onboard LED
   forBlock['pico_onboard_led'] = (b, g) => {
@@ -755,6 +838,140 @@ function distanceHelpers(g: MicroPythonGenerator): { cm: string; valid: string }
 `,
   );
   return { cm, valid };
+}
+
+// ---------------------------------------------------------------- the computer's keyboard
+
+/**
+ * A key as written in Python: a name in micropython-lib's KeyCode, such as
+ * KeyCode.SPACE, KeyCode.A, KeyCode.N1 (the 1 key) or KeyCode.LEFT_CTRL.
+ */
+export function keyCode(value: string | null): string {
+  const v = (value ?? 'space').toUpperCase();
+  if (!/^[A-Z0-9_]+$/.test(v)) return 'KeyCode.SPACE';
+  return `KeyCode.${/^\d$/.test(v) ? `N${v}` : v}`;
+}
+
+function keyboardClass(g: MicroPythonGenerator): string {
+  return g.provideFunction_('Keyboard', [
+    `class ${g.FUNCTION_NAME_PLACEHOLDER_}:`,
+    '  # The Pico acts as a USB keyboard for the computer it is plugged into, as',
+    '  # well as the USB serial port that Pico Web IDE uses. Starting the keyboard',
+    '  # makes the serial port drop for a moment; the IDE reconnects by itself.',
+    // Symbols on a US keyboard, without and with Shift, and their keys.
+    '  SYMBOLS = "-=[]\\\\;\'`,./"',
+    '  SHIFTED = \'_+{}|:"~<>?\'',
+    '  SYMBOL_KEYS = (45, 46, 47, 48, 49, 51, 52, 53, 54, 55, 56)',
+    '',
+    '  def __init__(self):',
+    '    self.usb = KeyboardInterface()',
+    '    usb.device.get().init(self.usb, builtin_driver=True)',
+    '    self.held = []',
+    '    # Give the computer up to 5 seconds to start using the keyboard.',
+    '    for i in range(50):',
+    '      if self.usb.is_open():',
+    '        break',
+    '      sleep(0.1)',
+    '',
+    '  def send(self, *keys):',
+    '    # Tell the computer which keys are down: the ones held, and any others given.',
+    '    self.usb.send_keys(self.held + list(keys))',
+    '',
+    '  def press(self, *keys):',
+    '    # Press keys together, then let go of them.',
+    '    self.send(*keys)',
+    '    self.send()',
+    '',
+    '  def hold(self, key):',
+    '    if key not in self.held:',
+    '      self.held.append(key)',
+    '    self.send()',
+    '',
+    '  def let_go(self, key):',
+    '    if key in self.held:',
+    '      self.held.remove(key)',
+    '    self.send()',
+    '',
+    '  def let_go_all(self):',
+    '    self.held = []',
+    '    self.send()',
+    '',
+    '  def type(self, text):',
+    '    # Type text one character at a time, as on a US keyboard. Characters',
+    '    # that are not on one, such as é, are skipped.',
+    '    for c in str(text):',
+    '      key, shift = None, False',
+    "      if 'a' <= c <= 'z':",
+    "        key = KeyCode.A + ord(c) - ord('a')",
+    "      elif 'A' <= c <= 'Z':",
+    "        key, shift = KeyCode.A + ord(c) - ord('A'), True",
+    "      elif c in '1234567890':",
+    "        key = KeyCode.N1 + '1234567890'.index(c)",
+    "      elif c in '!@#$%^&*()':",
+    "        key, shift = KeyCode.N1 + '!@#$%^&*()'.index(c), True",
+    '      elif c in self.SYMBOLS:',
+    '        key = self.SYMBOL_KEYS[self.SYMBOLS.index(c)]',
+    '      elif c in self.SHIFTED:',
+    '        key, shift = self.SYMBOL_KEYS[self.SHIFTED.index(c)], True',
+    "      elif c == ' ':",
+    '        key = KeyCode.SPACE',
+    "      elif c == '\\n':",
+    '        key = KeyCode.ENTER',
+    "      elif c == '\\t':",
+    '        key = KeyCode.TAB',
+    '      if key is not None and shift:',
+    '        self.press(KeyCode.LEFT_SHIFT, key)',
+    '      elif key is not None:',
+    '        self.press(key)',
+  ]);
+}
+
+function computerKeysClass(g: MicroPythonGenerator): string {
+  return g.provideFunction_('ComputerKeys', [
+    `class ${g.FUNCTION_NAME_PLACEHOLDER_}:`,
+    "  # Keys pressed on the computer's keyboard while Pico Web IDE runs this",
+    '  # program. The IDE sends one byte for each: 128 + n when key number n in',
+    '  # NAMES is pressed, and 192 + n when it is let go. A timer reads them in',
+    '  # the background, every 20 milliseconds.',
+    `  NAMES = ('space', 'up', 'down', 'left', 'right') + tuple('abcdefghijklmnopqrstuvwxyz0123456789')`,
+    '',
+    '  def __init__(self):',
+    '    self.down = set()',
+    '    self.handlers = []',
+    '    self.poll = select.poll()',
+    '    self.poll.register(sys.stdin, select.POLLIN)',
+    '    self.timer = Timer(period=20, callback=self.check)',
+    '',
+    '  def when_pressed(self, key, handler):',
+    "    # Run handler each time the key is pressed. 'any' is any key.",
+    '    self.handlers.append((key, handler))',
+    '',
+    '  def is_pressed(self, key):',
+    "    if key == 'any':",
+    '      return len(self.down) > 0',
+    '    return key in self.down',
+    '',
+    '  def check(self, timer=None):',
+    '    pressed = []',
+    '    while self.poll.poll(0):',
+    '      b = sys.stdin.buffer.read(1)[0]',
+    '      n = b & 63',
+    '      if b < 128 or n >= len(self.NAMES):',
+    '        continue',
+    '      name = self.NAMES[n]',
+    '      if b >= 192:',
+    '        self.down.discard(name)',
+    '      elif name not in self.down:',
+    '        self.down.add(name)',
+    '        pressed.append(name)',
+    '    for name in pressed:',
+    '      for key, handler in self.handlers:',
+    "        if key == name or key == 'any':",
+    '          handler()',
+    '',
+    '  def close(self):',
+    '    self.timer.deinit()',
+  ]);
 }
 
 // OLED display helpers. Each is only added to programs that use it.

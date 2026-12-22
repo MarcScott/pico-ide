@@ -81,6 +81,8 @@ also the quickest way to get a Pico out of BOOTSEL mode after an interrupted tes
 | Permission denied by policy on a managed browser (AT 01, DEP 04) | Needs a managed profile |
 | Physical behaviour of each Core component (QUAL 02) | Needs the parts wired up and a person watching |
 | OLED display blocks on a real SSD1306, 128 × 64 and 128 × 32 (QUAL 02) | Needs a display wired up and a person looking at it |
+| Keyboard blocks on each OS (macOS, Windows, ChromeOS): the Pico types into a text editor, holds and lets go of keys, and the IDE reconnects after the keyboard starts and after the next Run (not yet done on any) | Needs a person to watch what is typed; Windows may take longer the first time it sees the keyboard |
+| "when key pressed" and "key pressed?" with the IDE window in front (not yet done) | Needs a person pressing keys |
 | Installing MicroPython on a Pico 2, and from a Pico held in BOOTSEL on macOS (D 09). Done on Windows 11 with an original Pico, which needs the drive. | Tested on macOS with an original Pico that was already connected |
 | Saving MicroPython onto the BOOTSEL drive (D 09 fallback). Done on Windows 11 in Chrome. | The browser's save dialog is outside the page |
 | Power cycle by unplugging (AT 08, AT 09). AT 08 done on Windows 11. | Tests use `machine.reset()` and closing the port instead |

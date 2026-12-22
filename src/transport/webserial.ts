@@ -65,6 +65,39 @@ export function classifyOpenError(err: unknown, phase: 'request' | 'open'): Tran
   return new TransportError('open-failed', message);
 }
 
+/**
+ * Find a board's serial port again after it dropped because the board
+ * changed its USB setup (re-enumeration), and open it. Chrome gives the port
+ * that comes back a new SerialPort object, with the same USB vendor and
+ * product IDs; this site may already use it, so no chooser is needed.
+ *
+ * Only a port that appears after the drop is taken (or the same object, if
+ * the browser reuses it), so another Pico that was already plugged in is
+ * never picked by mistake. Gives null if none appears within `timeoutMs`.
+ */
+export async function reopenPort(lost: SerialPort, timeoutMs: number): Promise<WebSerialChannel | null> {
+  const info = lost.getInfo();
+  if (info.usbVendorId === undefined) return null;
+  const matches = (p: SerialPort) => {
+    const i = p.getInfo();
+    return i.usbVendorId === info.usbVendorId && i.usbProductId === info.usbProductId;
+  };
+  const before = new Set((await grantedPorts()).filter((p) => p !== lost));
+  const deadline = Date.now() + timeoutMs;
+  while (Date.now() < deadline) {
+    const candidates = (await grantedPorts()).filter((p) => matches(p) && !before.has(p) && !p.readable);
+    for (const port of candidates) {
+      try {
+        return await WebSerialChannel.open(port);
+      } catch {
+        // Not ready yet (the operating system may still be setting it up).
+      }
+    }
+    await new Promise((resolve) => setTimeout(resolve, 250));
+  }
+  return null;
+}
+
 export class WebSerialChannel implements ByteChannel {
   onData: ((chunk: Uint8Array) => void) | null = null;
   onClose: ((error: Error | null) => void) | null = null;

@@ -37,6 +37,22 @@ libraries/     reviewed library recipes and the pinned firmware list
 - Board helper code is wrapped in a function before it is sent, so it never adds names to the
   user's Python session, and replies are marked with `\x1e` so they can be separated from anything
   else a program prints.
+- A program can change the Pico's USB setup with `machine.USBDevice`, for example to act as a USB
+  keyboard as well as the serial port. The serial port then drops and comes back with a new
+  `SerialPort` object (re-enumeration), and a soft reset changes it back the same way. While a run
+  that may do this (blocks with keyboard blocks, or Python that uses `usb.device` or `USBDevice`) is
+  going, and during every soft reset, `RawRepl.rejoin` is set: a dropped port is not reported as
+  lost; `reopenPort` (`transport/webserial.ts`) waits up to 20 s for a port with the same USB IDs to
+  appear and opens it, and the REPL carries on over it. Reads keep waiting and writes wait for the
+  new port. Only a port that appears after the drop is taken, so another Pico that was already
+  plugged in is never picked. A soft reset's replies are lost in the gap, so it gets the raw REPL
+  prompt again with Ctrl-C and Ctrl-A. At other times an unplugged Pico is reported at once, as
+  before.
+- While a blocks program that notices keys on the computer runs, `app/keys.ts` sends each key press
+  and release to it as one byte (128 + *n* or 192 + *n*), never a control character or text. At
+  most 16 can wait to be sent, so Stop is never stuck behind them. When such a run ends, a Ctrl-C
+  clears any that arrived after the program stopped reading, so they are not taken as the start of
+  the next raw REPL command.
 
 ## Installing MicroPython
 

@@ -81,6 +81,27 @@ Parts without a card (digital and PWM outputs, OLED display) keep their own sugg
 | *sensor* distance cm | helper `distance_cm(sensor)` | → Number or `None` | `sensor.distance * 100`, one decimal place. **No echo gives `None`, never 0** (DEV 02). |
 | *sensor* got a reading | helper `got_reading(sensor)` | → Boolean | True if the last distance measurement worked. Use after measuring. If a `None` reaches arithmetic, the console explains it as a missing reading. |
 
+### Detect: keys on the computer
+
+Under "On the computer", as in Scratch. The keys are pressed on the computer's keyboard, with the
+IDE's window in front, while the program runs from the IDE: the IDE sends each press and release
+to the Pico over the serial port as one byte (128 + *n* pressed, 192 + *n* let go, for key number
+*n* in the list below). A helper class, `ComputerKeys`, reads them every 20 ms with a
+`machine.Timer`, so handlers run between other statements, like picozero's. Keys are named by the
+character they make, so letters follow the computer's keyboard layout; Shift is ignored. Keys
+typed in the console, the code editor, a menu or a dialog stay there, and so do shortcuts with
+Ctrl, Alt or Cmd. Space and the arrows are kept from pressing buttons or scrolling while such a
+program runs; Enter still presses a focused button.
+
+| Block | MicroPython | Inputs and output | Conversion and notes |
+| --- | --- | --- | --- |
+| when *key* key pressed | `computer_keys.when_pressed('key', handler)` | space, arrows, any, a–z, 0–9 | Runs each time the key goes down (holding it does not repeat). Several blocks for one key all run, as in Scratch, so this is not a duplicate event. The program keeps running after the start stack. |
+| key *key* pressed? | `computer_keys.is_pressed('key')` | → Boolean | True while the key is held. "any" is true while any key is held. |
+
+Typed answers to "ask … and wait" arrive the same way, so a program with both is warned about:
+the key reader takes the answer.
+
+
 ## Do
 
 | Block | picozero | Inputs | Conversion and notes |
@@ -113,6 +134,31 @@ Parts without a card (digital and PWM outputs, OLED display) keep their own sugg
 | move *servo* to *p* % | `servo.value = p / 100` | p 0–100, default 50 | 0 % = minimum (1 ms), 100 % = maximum (2 ms). |
 | release *servo* | `servo.off()` | | Stops the pulses so it can be turned by hand. |
 | set *output* power to *p* % | `out.value = p / 100` | p 0–100 | |
+
+## Do: act as a keyboard (usb-device-keyboard 0.1.1)
+
+The Pico acts as a USB keyboard for the computer it is plugged into, using micropython-lib's
+`usb-device-keyboard` (from the micropython-lib v1.29.0 release, which matches the bundled
+firmware; it needs MicroPython 1.23 or later for `machine.USBDevice`). Run offers to install it,
+like picozero. A helper class, `Keyboard`, is made once when the program starts:
+`usb.device.get().init(..., builtin_driver=True)` adds the keyboard while keeping the USB serial
+port the IDE uses, then it waits up to 5 s for the computer to start using the keyboard.
+
+Adding the keyboard changes the Pico's USB setup, so its serial port drops for a moment and comes
+back (USB re-enumeration). The IDE waits for it and carries on with the run; the console says
+"Reconnecting…" and "Reconnected". The Pico stays a keyboard after the program ends, until the next
+Run or Restart MicroPython soft-resets it; that reset makes the port drop once more, which the IDE
+also waits for. A Pico on battery power, with no computer, skips the keys.
+
+| Block | MicroPython | Inputs | Conversion and notes |
+| --- | --- | --- | --- |
+| type *text* | `keyboard.type(text)` | any value, shown like `print` | One key at a time, as on a US keyboard: letters, digits, the symbols on a US keyboard (with Shift where needed), space, new line (Enter) and tab. Other characters, such as é, are skipped. Other layouts set on the computer turn some symbols into others. |
+| press *key* key | `keyboard.press(KeyCode.KEY)` | space, enter, arrows, a–z, 0–9, tab, backspace, delete, escape, home, end, page up, page down, F1–F12 | Presses and lets go. Digits are `KeyCode.N0`–`N9`. |
+| press *modifier* + *key* | `keyboard.press(KeyCode.LEFT_CTRL, KeyCode.C)` | Ctrl, Shift, Alt (Option), Windows (Command) | Holds the first, presses the second, lets go of both. |
+| hold down *key* key | `keyboard.hold(KeyCode.KEY)` | the keys above, and the four modifiers | Stays down until let go. Up to 6 keys plus modifiers can be down at once (the USB keyboard limit). |
+| let go of *key* key | `keyboard.let_go(KeyCode.KEY)` | | |
+| let go of all keys | `keyboard.let_go_all()` | | Also runs in the `finally`, so no key is left held when the program ends or is stopped. |
+
 
 ## Do: OLED display (micropython-ssd1306 0.3)
 
@@ -229,7 +275,8 @@ Errors stop Run; warnings are shown on the block and in the Problems list but al
 | Two displays on one I2C bus with different pins (a bus drives one pair of pins at a time) | error |
 | Blocks not joined to the start block, a function or an event (disabled) | warning |
 | Empty input that would silently become 0, False or None | warning |
-| More than one handler for the same event | warning |
+| More than one handler for the same event ("when key pressed" excepted: several all run) | warning |
+| "ask … and wait" in a program that also notices keys on the computer (the key reader takes the answer) | warning |
 | Percentages outside 0–100, negative times, counts below 1, frequencies below 131 Hz, distance limit outside 2–400 cm | warning |
 | Display text with characters the font does not have (shown as checkerboards), typed text longer than 16 characters, a line the display does not have, a typed point off the display, a rectangle narrower or lower than 1 pixel, a negative radius | warning |
 

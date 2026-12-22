@@ -80,6 +80,19 @@ describe('Toolbox (BLK 01, D 11)', () => {
     );
   });
 
+  test('key blocks are in Detect and keyboard blocks in Do, under the computer', () => {
+    const ws = new Blockly.Workspace();
+    expect(blocks(flyoutContents(ws, 'detect') as Item[])).toEqual(expect.arrayContaining(['pico_event_key', 'pico_key_pressed']));
+    const doItems = flyoutContents(ws, 'do') as (Item & { text?: string })[];
+    const label = doItems.findIndex((i) => i.kind === 'label' && i.text === 'Act as a keyboard');
+    expect(label).toBeGreaterThan(0);
+    expect(blocks(doItems.slice(label))).toEqual(
+      expect.arrayContaining(['pico_keyboard_type', 'pico_keyboard_press', 'pico_keyboard_shortcut', 'pico_keyboard_hold', 'pico_keyboard_release', 'pico_keyboard_release_all']),
+    );
+    expect(ws.newBlock('pico_key_pressed').getStyleName()).toBe('detect_blocks');
+    expect(ws.newBlock('pico_keyboard_type').getStyleName()).toBe('do_blocks');
+  });
+
   test('each block is in one category only', () => {
     const ws = everyComponent();
     const where = new Map<string, Set<string>>();
