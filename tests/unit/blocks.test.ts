@@ -351,6 +351,108 @@ describe('OLED display blocks (PKG 02, DEV 01)', () => {
   });
 });
 
+describe('keyboard and computer key blocks', () => {
+  const kb = (type: string, fields: J = {}, inputs: J = {}) => ({ type, fields, inputs });
+  const txt = (t: string) => ({ shadow: { type: 'text', fields: { TEXT: t } } });
+
+  test('keyboard blocks make the Pico a USB keyboard, with the usb-device-keyboard library', () => {
+    const p = generateProgram(
+      load(
+        program([], [], [
+          kb('pico_keyboard_type', {}, { TEXT: txt('Hi!') }),
+          kb('pico_keyboard_press', { KEY: '7' }),
+          kb('pico_keyboard_shortcut', { MODIFIER: 'left_ctrl', KEY: 'v' }),
+          kb('pico_keyboard_hold', { KEY: 'left_shift' }),
+          kb('pico_keyboard_release', { KEY: 'left_shift' }),
+          kb('pico_keyboard_release_all'),
+        ]),
+      ),
+    );
+    expect(p.usesKeyboard).toBe(true);
+    expect(p.listensForKeys).toBe(false);
+    expect(p.libraries).toEqual(['usb']);
+    expect(p.code).toContain('import usb.device\n');
+    expect(p.code).toContain('from usb.device.keyboard import KeyboardInterface, KeyCode\n');
+    expect(p.code).toContain('usb.device.get().init(self.usb, builtin_driver=True)');
+    // Made once, after the helper class and before the program.
+    expect(p.code).toContain('# The computer\nkeyboard = Keyboard()\n');
+    expect(p.code.indexOf('class Keyboard:')).toBeLessThan(p.code.indexOf('keyboard = Keyboard()'));
+    expect(p.code).toContain(
+      [
+        "    keyboard.type('Hi!')",
+        '    keyboard.press(KeyCode.N7)',
+        '    keyboard.press(KeyCode.LEFT_CTRL, KeyCode.V)',
+        '    keyboard.hold(KeyCode.LEFT_SHIFT)',
+        '    keyboard.let_go(KeyCode.LEFT_SHIFT)',
+        '    keyboard.let_go_all()',
+      ].join('\n'),
+    );
+    // No key is ever left held down on the computer.
+    expect(p.code).toMatch(/finally:\n    # Switch components off[^\n]*\n    keyboard\.let_go_all\(\)\n/);
+    // Typing alone has nothing to keep running for.
+    expect(p.keepsRunning).toBe(false);
+  });
+
+  test('a user variable called keyboard does not clash with the keyboard', () => {
+    const p = generateProgram(load(program(vars(['keyboard', 'k', '']), [], [kb('variables_set', { VAR: { id: 'k' } }, { VALUE: num(1) }), kb('pico_keyboard_press', { KEY: 'a' })])));
+    expect(p.code).toContain('keyboard = 1');
+    expect(p.code).toContain('keyboard2 = Keyboard()');
+    expect(p.code).toContain('keyboard2.press(KeyCode.A)');
+  });
+
+  test('key events and "key pressed?" read keys sent by the IDE, and keep the program running', () => {
+    const ws = load(
+      program(vars(['led', 'l', 'pico_led']), [
+        led('l'),
+        { type: 'pico_event_key', fields: { KEY: 'space' }, x: 0, y: 300, inputs: { DO: { block: { type: 'pico_output_toggle', fields: { COMPONENT: { id: 'l' } } } } } },
+        {
+          type: 'pico_event_key',
+          fields: { KEY: 'any' },
+          x: 0,
+          y: 400,
+          inputs: { DO: { block: { type: 'pico_output_onoff', fields: { COMPONENT: { id: 'l' }, STATE: 'on' }, next: { block: { type: 'pico_output_onoff', fields: { COMPONENT: { id: 'l' }, STATE: 'off' } } } } } },
+        },
+      ], [{ type: 'text_print', inputs: { TEXT: { block: { type: 'pico_key_pressed', fields: { KEY: 'up' } } } } }]),
+    );
+    const p = generateProgram(ws);
+    expect(p.listensForKeys).toBe(true);
+    expect(p.usesKeyboard).toBe(false);
+    expect(p.hasEvents).toBe(true);
+    expect(p.keepsRunning).toBe(true);
+    expect(p.libraries).toEqual(['picozero']);
+    expect(p.code).toContain('import select\n');
+    expect(p.code).toContain('from machine import Timer\n');
+    expect(p.code).toContain('computer_keys = ComputerKeys()');
+    expect(p.code).toContain("computer_keys.when_pressed('space', led.toggle)");
+    expect(p.code).toContain("def key_any_pressed():\n    led.on()\n    led.off()\n\ncomputer_keys.when_pressed('any', key_any_pressed)");
+    expect(p.code).toContain("print(computer_keys.is_pressed('up'))");
+    // The keys are made before the events that use them, and stop being read at the end.
+    expect(p.code.indexOf('computer_keys = ComputerKeys()')).toBeLessThan(p.code.indexOf('computer_keys.when_pressed'));
+    expect(p.code).toMatch(/led\.close\(\)\n    computer_keys\.close\(\)\n/);
+  });
+
+  test('several "when key pressed" blocks for one key are fine, but asking in the console is warned about', () => {
+    const ws = load({
+      blocks: {
+        languageVersion: 0,
+        blocks: [
+          { type: 'pico_start', x: 0, y: 0, inputs: { DO: { block: { type: 'text_print', inputs: { TEXT: { block: { type: 'text_prompt_ext', fields: { TYPE: 'TEXT' }, inputs: { TEXT: txt('Name?') } } } } } } } },
+          { type: 'pico_event_key', fields: { KEY: 'a' }, x: 0, y: 300 },
+          { type: 'pico_event_key', fields: { KEY: 'a' }, x: 0, y: 400 },
+        ],
+      },
+    });
+    const found = validateWorkspace(ws, getProfile('pico')).map((p) => p.key);
+    expect(found).not.toContain('problem.duplicateEvent');
+    expect(found).toContain('problem.askWithKeys');
+  });
+
+  test('typing needs something to type', () => {
+    const ws = load(program([], [], [{ type: 'pico_keyboard_type' }]));
+    expect(validateWorkspace(ws, getProfile('pico')).map((p) => p.key)).toContain('problem.emptyInput');
+  });
+});
+
 describe('block validation (BLK 05, BLK 07, AT 11)', () => {
   const profile = getProfile('pico');
   const keys = (ws: Blockly.Workspace) => validateWorkspace(ws, profile).map((p) => `${p.severity}:${p.key}`);

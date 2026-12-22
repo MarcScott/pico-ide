@@ -10,7 +10,7 @@
 
 import * as Blockly from 'blockly/core';
 import { BY_SETUP_BLOCK, BY_VAR_TYPE, COMPONENT_VAR_TYPES, displaySize } from './components';
-import { EVENT_TYPES, REQUIRED_INPUTS, TOP_LEVEL_TYPES } from './definitions';
+import { COMPUTER_KEY_TYPES, EVENT_TYPES, REQUIRED_INPUTS, TOP_LEVEL_TYPES } from './definitions';
 import { findPin, type BoardProfile } from '../board/profiles';
 
 export interface Problem {
@@ -146,7 +146,8 @@ export function validateWorkspace(ws: Blockly.Workspace, profile: BoardProfile):
         }
       }
     }
-    if (EVENT_TYPES.has(b.type)) {
+    // Several "when key pressed" blocks for one key all run, as in Scratch.
+    if (EVENT_TYPES.has(b.type) && b.type !== 'pico_event_key') {
       const key = `${b.type}:${b.getFieldValue('COMPONENT')}:${b.getFieldValue('EVENT')}`;
       handlers.set(key, [...(handlers.get(key) ?? []), b]);
     }
@@ -167,6 +168,14 @@ export function validateWorkspace(ws: Blockly.Workspace, profile: BoardProfile):
   for (const blocks of handlers.values()) {
     if (blocks.length > 1) {
       for (const b of blocks) problems.push({ severity: 'warning', blockId: b.id, key: 'problem.duplicateEvent' });
+    }
+  }
+  // Key presses and typed answers both come from the console's connection, and
+  // the program reads key presses all the time, so a typed answer is lost.
+  const running = all.filter((b) => b.isEnabled());
+  if (running.some((b) => COMPUTER_KEY_TYPES.has(b.type))) {
+    for (const b of running) {
+      if (b.type === 'text_prompt_ext' || b.type === 'text_prompt') problems.push({ severity: 'warning', blockId: b.id, key: 'problem.askWithKeys' });
     }
   }
   return problems;

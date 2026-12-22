@@ -202,7 +202,11 @@ export type FlyoutItem = Record<string, unknown>;
 const blockItem = (type: string, componentId?: string, extra: Record<string, unknown> = {}): FlyoutItem => ({
   kind: 'block',
   type,
-  ...(componentId ? { fields: { COMPONENT: { id: componentId }, ...((extra.fields as object) ?? {}) } } : {}),
+  ...(componentId
+    ? { fields: { COMPONENT: { id: componentId }, ...((extra.fields as object) ?? {}) } }
+    : extra.fields
+      ? { fields: extra.fields }
+      : {}),
   ...Object.fromEntries(Object.entries(extra).filter(([k]) => k !== 'fields')),
 });
 
@@ -325,6 +329,8 @@ export function flyoutContents(workspace: Blockly.Workspace, category: 'detect' 
       blockItem('pico_chip_temp'),
       { kind: 'label', text: Blockly.Msg['PICO_LABEL_COMPUTER'] },
       blockItem('text_prompt_ext', undefined, { inputs: { TEXT: shadowText('What is your name?') } }),
+      blockItem('pico_event_key', undefined, { fields: { KEY: 'space' } }),
+      blockItem('pico_key_pressed', undefined, { fields: { KEY: 'space' } }),
     );
   } else {
     items.push(
@@ -334,6 +340,13 @@ export function flyoutContents(workspace: Blockly.Workspace, category: 'detect' 
       blockItem('pico_onboard_led_is_on'),
       { kind: 'label', text: Blockly.Msg['PICO_LABEL_COMPUTER'] },
       blockItem('text_print', undefined, { inputs: { TEXT: shadowText('Hello, Pico!') } }),
+      { kind: 'label', text: Blockly.Msg['PICO_LABEL_KEYBOARD'] },
+      blockItem('pico_keyboard_type', undefined, { inputs: { TEXT: shadowText('Hello!') } }),
+      blockItem('pico_keyboard_press', undefined, { fields: { KEY: 'space' } }),
+      blockItem('pico_keyboard_shortcut', undefined, { fields: { MODIFIER: 'left_ctrl', KEY: 'c' } }),
+      blockItem('pico_keyboard_hold', undefined, { fields: { KEY: 'up' } }),
+      blockItem('pico_keyboard_release', undefined, { fields: { KEY: 'up' } }),
+      blockItem('pico_keyboard_release_all'),
     );
   }
   items.push({ kind: 'sep', gap: 24 });

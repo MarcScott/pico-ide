@@ -37,7 +37,13 @@ export interface ExecResult {
   stderr: string;
 }
 
-type Waiter = { check: () => boolean; resolve: () => void };
+type Waiter = { check: () => boolean; resolve: () => void; rejoined?: () => void };
+
+/**
+ * Finds and opens the board's serial port again after it dropped, or gives
+ * null. See `RawRepl.rejoin`.
+ */
+export type Rejoin = (lost: ByteChannel, error: Error) => Promise<ByteChannel | null>;
 
 export class RawRepl {
   private buffer: Uint8Array = new Uint8Array(0);
@@ -50,15 +56,51 @@ export class RawRepl {
   onUnsolicited: ((chunk: Uint8Array) => void) | null = null;
   /** Called when the channel is lost. */
   onLost: ((error: Error) => void) | null = null;
+  /**
+   * When set, a port that drops is not lost at once: this is called to find
+   * and open it again. A program that makes the Pico act as a USB keyboard
+   * changes its USB setup, so the serial port drops and comes back (USB
+   * re-enumeration), and a soft reset changes it back the same way. Meanwhile
+   * reads keep waiting (their timeouts still run) and writes wait for the new
+   * port. Bytes the board sent while the port was gone are lost.
+   */
+  rejoin: Rejoin | null = null;
+  /** Called when the port drops and a rejoin starts, and when it ends. */
+  onRejoin: ((phase: 'started' | 'done' | 'failed') => void) | null = null;
   private reading = 0;
+  private channel: ByteChannel;
+  /** Set while the port is being found again. */
+  private rejoining: Promise<void> | null = null;
+  /** Counts successful rejoins, so an operation can tell one happened. */
+  private generation = 0;
 
-  constructor(private readonly channel: ByteChannel) {
-    channel.onData = (chunk) => this.receive(chunk);
-    channel.onClose = (error) => this.channelClosed(error);
+  constructor(channel: ByteChannel) {
+    this.channel = channel;
+    this.attach(channel);
+  }
+
+  private attach(channel: ByteChannel): void {
+    this.channel = channel;
+    channel.onData = (chunk) => {
+      if (channel === this.channel) this.receive(chunk);
+    };
+    channel.onClose = (error) => {
+      if (channel === this.channel) this.channelClosed(error);
+    };
   }
 
   get isLost(): boolean {
-    return this.lost !== null || !this.channel.isOpen;
+    return this.lost !== null || (!this.rejoining && !this.channel.isOpen);
+  }
+
+  /** The channel in use now: a rejoin replaces the one the REPL was made with. */
+  get activeChannel(): ByteChannel {
+    return this.channel;
+  }
+
+  /** True while the port has dropped and is being found again. */
+  get isRejoining(): boolean {
+    return this.rejoining !== null;
   }
 
   private receive(chunk: Uint8Array): void {
@@ -71,10 +113,51 @@ export class RawRepl {
   }
 
   private channelClosed(error: Error | null): void {
+    const rejoin = this.rejoin;
+    if (error && rejoin && !this.rejoining) {
+      const dropped = this.channel;
+      this.onRejoin?.('started');
+      this.rejoining = (async () => {
+        let next: ByteChannel | null = null;
+        try {
+          next = await rejoin(dropped, error);
+        } catch {
+          next = null;
+        }
+        // Give up if the connection was closed on purpose meanwhile.
+        if (next && this.lost) {
+          await next.close().catch(() => undefined);
+          next = null;
+        }
+        this.rejoining = null;
+        if (next) {
+          this.attach(next);
+          this.generation++;
+          this.onRejoin?.('done');
+          const w = this.waiter;
+          if (w?.rejoined) w.rejoined();
+          else this.wake();
+        } else {
+          this.onRejoin?.('failed');
+          this.markLost(error);
+        }
+      })();
+      return;
+    }
+    this.markLost(error);
+  }
+
+  private markLost(error: Error | null): void {
+    if (this.lost) return;
     this.lost = new TransportError('device-lost', error?.message ?? 'The serial port closed');
     this.inRawRepl = false;
     this.wake();
     this.onLost?.(this.lost);
+  }
+
+  /** Stop waiting for a dropped port to come back, and treat it as lost. */
+  abandon(): void {
+    this.markLost(null);
   }
 
   private wake(): void {
@@ -85,8 +168,12 @@ export class RawRepl {
     }
   }
 
-  /** Wait until `check` passes, data arrives, or the timeout expires. */
-  private waitFor(check: () => boolean, timeoutMs: number, signal?: AbortSignal): Promise<void> {
+  /**
+   * Wait until `check` passes, data arrives, or the timeout expires. With
+   * `failOnRejoin`, a rejoin while waiting rejects with `RejoinedError`
+   * instead, because what was waited for may have been lost in the gap.
+   */
+  private waitFor(check: () => boolean, timeoutMs: number, signal?: AbortSignal, failOnRejoin = false): Promise<void> {
     if (this.lost) return Promise.reject(this.lost);
     if (check()) return Promise.resolve();
     return new Promise<void>((resolve, reject) => {
@@ -100,7 +187,11 @@ export class RawRepl {
         else resolve();
       };
       const onAbort = () => finish(new TransportError('cancelled', 'Stopped waiting'));
-      const waiter: Waiter = { check, resolve: () => finish() };
+      const waiter: Waiter = {
+        check,
+        resolve: () => finish(),
+        rejoined: failOnRejoin ? () => finish(new RejoinedError()) : undefined,
+      };
       this.waiter = waiter;
       if (Number.isFinite(timeoutMs)) {
         timer = setTimeout(
@@ -132,7 +223,7 @@ export class RawRepl {
   }
 
   /** Read until `ending` is seen; returns everything up to and including it. */
-  async readUntil(ending: Uint8Array, timeoutMs: number, signal?: AbortSignal): Promise<Uint8Array> {
+  async readUntil(ending: Uint8Array, timeoutMs: number, signal?: AbortSignal, failOnRejoin = false): Promise<Uint8Array> {
     let idx = -1;
     await this.waitFor(
       () => {
@@ -141,6 +232,7 @@ export class RawRepl {
       },
       timeoutMs,
       signal,
+      failOnRejoin,
     );
     return this.take(idx + ending.length);
   }
@@ -151,6 +243,7 @@ export class RawRepl {
   }
 
   async write(data: Uint8Array | string | number[]): Promise<void> {
+    if (this.rejoining) await this.rejoining;
     if (this.lost) throw this.lost;
     const bytes = typeof data === 'string' ? utf8(data) : data instanceof Uint8Array ? data : new Uint8Array(data);
     await this.channel.write(bytes);
@@ -211,12 +304,25 @@ export class RawRepl {
   softReset(onOutput?: (text: string) => void, timeoutMs = 8000): Promise<void> {
     return this.begin(async () => {
       if (!this.inRawRepl) await this.enterRawRepl(timeoutMs);
+      const generation = this.generation;
       await this.write([CTRL_D]);
-      await this.readUntil(SOFT_REBOOT, timeoutMs);
-      const rest = await this.readUntil(RAW_BANNER, timeoutMs);
-      const bootText = decodeUtf8(rest.subarray(0, rest.length - RAW_BANNER.length));
-      if (bootText.trim() && onOutput) onOutput(bootText);
-      await this.readUntil(utf8('>'), timeoutMs);
+      try {
+        await this.readUntil(SOFT_REBOOT, timeoutMs, undefined, true);
+        const rest = await this.readUntil(RAW_BANNER, timeoutMs, undefined, true);
+        const bootText = decodeUtf8(rest.subarray(0, rest.length - RAW_BANNER.length));
+        if (bootText.trim() && onOutput) onOutput(bootText);
+        await this.readUntil(utf8('>'), timeoutMs, undefined, true);
+      } catch (err) {
+        // A slow port may still be coming back when a read times out.
+        if (this.rejoining) await this.rejoining;
+        if (this.lost) throw this.lost;
+        if (!(err instanceof RejoinedError) && generation === this.generation) throw err;
+        // A program had changed the Pico's USB setup, and the reset changed it
+        // back, so the port dropped and came back during the reset and its
+        // replies were lost. The reset itself happened; find the prompt again.
+        this.inRawRepl = false;
+        await this.enterRawRepl(timeoutMs);
+      }
       this.inRawRepl = true;
     });
   }
@@ -344,6 +450,13 @@ export class RawRepl {
   /** Write bytes for a running program's input(), such as a typed line. */
   async sendInput(text: string): Promise<void> {
     await this.write(utf8(text));
+  }
+}
+
+/** The port dropped and came back while waiting, so a reply may have been lost. */
+class RejoinedError extends TransportError {
+  constructor() {
+    super('timeout', 'The serial port dropped and came back');
   }
 }
 

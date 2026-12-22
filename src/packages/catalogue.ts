@@ -43,7 +43,8 @@ export interface CatalogueEntry {
   licenseAsset?: string;
   homepage: string;
   source: {
-    type: 'pypi';
+    /** 'pypi' for a PyPI distribution, 'micropython-lib' for a release of MicroPython's own library collection. */
+    type: 'pypi' | 'micropython-lib';
     project: string;
     filename: string;
     url: string;

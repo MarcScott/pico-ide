@@ -25,9 +25,11 @@ import {
   type JournalRecord,
 } from './state';
 import { t } from '../i18n';
-import { RUN_DIR, type Context } from '../transport/connection';
+import { REJOIN_TIMEOUT_MS, RUN_DIR, type Context } from '../transport/connection';
+import type { Rejoin } from '../transport/repl';
 import { TransportError, isTransportError } from '../transport/errors';
-import { WebSerialChannel, grantedPorts, requestPort, serialSupport } from '../transport/webserial';
+import { WebSerialChannel, grantedPorts, reopenPort, requestPort, serialSupport } from '../transport/webserial';
+import { forwardingKeys } from './keys';
 import { guessProfile } from '../board/identify';
 import { getProfile, type BoardProfileId } from '../board/profiles';
 import { joinPath, TEMP_SUFFIX } from '../board/fs';
@@ -60,6 +62,14 @@ import { refreshPicoProjects } from './pico';
 
 let lastPort: SerialPort | null = null;
 
+/** Find the Pico's port again after its USB setup changes, such as when it starts acting as a keyboard. */
+const rejoinPort: Rejoin = async (lost) => {
+  if (!(lost instanceof WebSerialChannel)) return null;
+  const next = await reopenPort(lost.port, REJOIN_TIMEOUT_MS);
+  if (next) lastPort = next.port;
+  return next;
+};
+
 // ---------------------------------------------------------------- connection
 
 export async function connect(port?: SerialPort): Promise<boolean> {
@@ -70,7 +80,7 @@ export async function connect(port?: SerialPort): Promise<boolean> {
   }
   try {
     const chosen = port ?? (await requestPort(settings.value.showAllPorts));
-    const board = await connection.connect(() => WebSerialChannel.open(chosen));
+    const board = await connection.connect(() => WebSerialChannel.open(chosen), rejoinPort);
     lastPort = chosen;
     const guess = guessProfile(board);
     boardProfile.value = guess.profile ? { id: guess.profile, certainty: guess.certainty } : null;
@@ -143,6 +153,24 @@ connection.state.subscribe((state) => {
     connection.error.value = null;
   }
 });
+
+// The port drops for a moment when the Pico's USB setup changes (it starts or
+// stops acting as a keyboard). Say so, so a pause in the output is explained.
+let rejoinNoticeShown = false;
+connection.rejoining.subscribe((on) => {
+  if (on) {
+    rejoinNoticeShown = true;
+    consoleModel.notice(t('conn.rejoining'), 'info', false);
+  } else if (rejoinNoticeShown) {
+    rejoinNoticeShown = false;
+    if (connection.isConnected.value) consoleModel.notice(t('conn.rejoined'), 'info', false);
+  }
+});
+
+/** True if Python files use MicroPython's runtime USB, which makes the serial port drop and come back. */
+export function usesRuntimeUsb(files: ProjectFile[]): boolean {
+  return files.some((f) => f.path.endsWith('.py') && /\busb\.device\b|\bUSBDevice\b/.test(f.content));
+}
 
 // ---------------------------------------------------------------- journal (AT 09)
 
@@ -354,11 +382,16 @@ export async function run(): Promise<void> {
   recordDependencies(p, needed);
   if ((await checkLibrariesBeforeRun(p, needed)) === 'cancel') return;
 
+  const changesUsb = fromBlocks ? !!generated.value?.usesKeyboard : usesRuntimeUsb(p.files);
+  const listensForKeys = fromBlocks && !!generated.value?.listensForKeys;
+
   consoleModel.notice(fromBlocks ? t('run.startingBlocks') : t('run.starting', { name: p.entry }), 'info');
+  if (listensForKeys) consoleModel.notice(t('run.keysToPico'), 'info');
   reveal.value = null;
   ellie.programStarted();
+  forwardingKeys.value = listensForKeys;
   try {
-    const outcome = await connection.runProgram(source, (ctx) => syncRunFiles(ctx, files), { workingDir: RUN_DIR });
+    const outcome = await connection.runProgram(source, (ctx) => syncRunFiles(ctx, files), { workingDir: RUN_DIR, changesUsb });
     if (outcome.ending === 'finished') {
       consoleModel.notice(t('run.finished'), 'success');
       ellie.programEnded('finished');
@@ -371,6 +404,8 @@ export async function run(): Promise<void> {
   } catch (err) {
     reportBoardError(err, 'run');
     ellie.programEnded('stopped');
+  } finally {
+    forwardingKeys.value = false;
   }
 }
 

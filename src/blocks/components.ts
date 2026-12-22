@@ -324,6 +324,7 @@ export function defaultPin(role: PinRole): number {
 export const BLOCK_LIBRARIES: Record<string, Dependency> = {
   picozero: { name: 'picozero', version: '0.6.1' },
   ssd1306: { name: 'micropython-ssd1306', version: '0.3' },
+  usb: { name: 'usb-device-keyboard', version: '0.1.1' },
 };
 
 /** Display sizes offered by the setup block, by field value. */

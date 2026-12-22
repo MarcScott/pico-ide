@@ -87,6 +87,44 @@ const OUTLINE_FILLED: [string, string][] = [
 ];
 const display = (): Json => component(['pico_display']);
 
+// Letters and digits are what is printed on the keys, so they are not translated.
+const LETTERS_AND_DIGITS: [string, string][] = [...'abcdefghijklmnopqrstuvwxyz0123456789'].map((c) => [c, c]);
+const ARROWS: [string, string][] = [
+  [msg('PICO_KEY_UP'), 'up'],
+  [msg('PICO_KEY_DOWN'), 'down'],
+  [msg('PICO_KEY_LEFT'), 'left'],
+  [msg('PICO_KEY_RIGHT'), 'right'],
+];
+
+/** Keys pressed on the computer that a program can notice, as in Scratch. Values match COMPUTER_KEYS in app/keys.ts. */
+export const COMPUTER_KEY_OPTIONS: [string, string][] = [[msg('PICO_KEY_SPACE'), 'space'], ...ARROWS, [msg('PICO_KEY_ANY'), 'any'], ...LETTERS_AND_DIGITS];
+
+/** Keys the Pico can press when it acts as a USB keyboard. Values are names in micropython-lib's KeyCode, in lower case. */
+export const KEYBOARD_KEY_OPTIONS: [string, string][] = [
+  [msg('PICO_KEY_SPACE'), 'space'],
+  [msg('PICO_KEY_ENTER'), 'enter'],
+  ...ARROWS,
+  ...LETTERS_AND_DIGITS,
+  [msg('PICO_KEY_TAB'), 'tab'],
+  [msg('PICO_KEY_BACKSPACE'), 'backspace'],
+  [msg('PICO_KEY_DELETE'), 'delete'],
+  [msg('PICO_KEY_ESCAPE'), 'escape'],
+  [msg('PICO_KEY_HOME'), 'home'],
+  [msg('PICO_KEY_END'), 'end'],
+  [msg('PICO_KEY_PAGE_UP'), 'pageup'],
+  [msg('PICO_KEY_PAGE_DOWN'), 'pagedown'],
+  // Function keys are named as printed on the keyboard.
+  ...Array.from({ length: 12 }, (_, i): [string, string] => [`F${i + 1}`, `f${i + 1}`]),
+];
+
+/** Keys held with another key, such as Ctrl in Ctrl + C. Values are KeyCode names, in lower case. */
+export const MODIFIER_KEY_OPTIONS: [string, string][] = [
+  [msg('PICO_KEY_CTRL'), 'left_ctrl'],
+  [msg('PICO_KEY_SHIFT'), 'left_shift'],
+  [msg('PICO_KEY_ALT'), 'left_alt'],
+  [msg('PICO_KEY_GUI'), 'left_ui'],
+];
+
 export const BLOCK_DEFINITIONS: Json[] = [
   // ------------------------------------------------------------ program
   {
@@ -228,6 +266,10 @@ export const BLOCK_DEFINITIONS: Json[] = [
 
   value('pico_chip_temp', 'PICO_CHIP_TEMP', [], 'Number', 'detect_blocks'),
 
+  // ------------------------------------------------------------ detect: keys on the computer
+  eventHat('pico_event_key', 'PICO_EVENT_KEY', [dropdown('KEY', COMPUTER_KEY_OPTIONS)]),
+  value('pico_key_pressed', 'PICO_KEY_PRESSED', [dropdown('KEY', COMPUTER_KEY_OPTIONS)], 'Boolean', 'detect_blocks'),
+
   setup('pico_setup_distance', 'PICO_SETUP_DISTANCE', 'pico_distance', [
     pinField('TRIGGER'),
     pinField('ECHO'),
@@ -241,6 +283,19 @@ export const BLOCK_DEFINITIONS: Json[] = [
   statement('pico_onboard_led_toggle', 'PICO_ONBOARD_LED_TOGGLE', [], 'do_blocks'),
   statement('pico_onboard_led_blink', 'PICO_ONBOARD_LED_BLINK', [num('TIMES'), num('ON'), num('OFF')], 'do_blocks'),
   value('pico_onboard_led_is_on', 'PICO_ONBOARD_LED_IS_ON', [], 'Boolean', 'do_blocks'),
+
+  // ------------------------------------------------------------ do: act as a USB keyboard
+  statement('pico_keyboard_type', 'PICO_KEYBOARD_TYPE', [{ type: 'input_value', name: 'TEXT' }], 'do_blocks'),
+  statement('pico_keyboard_press', 'PICO_KEYBOARD_PRESS', [dropdown('KEY', KEYBOARD_KEY_OPTIONS)], 'do_blocks'),
+  statement(
+    'pico_keyboard_shortcut',
+    'PICO_KEYBOARD_SHORTCUT',
+    [dropdown('MODIFIER', MODIFIER_KEY_OPTIONS), dropdown('KEY', KEYBOARD_KEY_OPTIONS)],
+    'do_blocks',
+  ),
+  statement('pico_keyboard_hold', 'PICO_KEYBOARD_HOLD', [dropdown('KEY', [...KEYBOARD_KEY_OPTIONS, ...MODIFIER_KEY_OPTIONS])], 'do_blocks'),
+  statement('pico_keyboard_release', 'PICO_KEYBOARD_RELEASE', [dropdown('KEY', [...KEYBOARD_KEY_OPTIONS, ...MODIFIER_KEY_OPTIONS])], 'do_blocks'),
+  statement('pico_keyboard_release_all', 'PICO_KEYBOARD_RELEASE_ALL', [], 'do_blocks'),
 
   // ------------------------------------------------------------ do: setup
   setup('pico_setup_led', 'PICO_SETUP_LED', 'pico_led', [pinField()]),
@@ -389,6 +444,7 @@ export const REQUIRED_INPUTS: Record<string, string[]> = {
   pico_display_line: ['X1', 'Y1', 'X2', 'Y2'],
   pico_display_rect: ['X', 'Y', 'WIDTH', 'HEIGHT'],
   pico_display_circle: ['X', 'Y', 'RADIUS'],
+  pico_keyboard_type: ['TEXT'],
   // Standard blocks whose empty inputs would silently become 0, False or None.
   controls_if: ['IF0'],
   controls_repeat_ext: ['TIMES'],
@@ -423,11 +479,25 @@ export const TOP_LEVEL_TYPES = new Set([
   'pico_event_switch',
   'pico_event_motion',
   'pico_event_din',
+  'pico_event_key',
   'procedures_defnoreturn',
   'procedures_defreturn',
 ]);
 
-export const EVENT_TYPES = new Set(['pico_event_button', 'pico_event_switch', 'pico_event_motion', 'pico_event_din']);
+export const EVENT_TYPES = new Set(['pico_event_button', 'pico_event_switch', 'pico_event_motion', 'pico_event_din', 'pico_event_key']);
+
+/** Blocks that make the Pico act as a USB keyboard. */
+export const KEYBOARD_TYPES = new Set([
+  'pico_keyboard_type',
+  'pico_keyboard_press',
+  'pico_keyboard_shortcut',
+  'pico_keyboard_hold',
+  'pico_keyboard_release',
+  'pico_keyboard_release_all',
+]);
+
+/** Blocks that notice keys pressed on the computer. */
+export const COMPUTER_KEY_TYPES = new Set(['pico_event_key', 'pico_key_pressed']);
 
 let defined = false;
 export function defineBlocks(): void {

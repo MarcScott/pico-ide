@@ -68,9 +68,12 @@ async function build(): Promise<void> {
     ids.add(recipe.id);
     const dist = await fetchDistribution(recipe);
     const files = applyRecipe(recipe.source.filename, dist, recipe.files);
-    for (const name of Object.keys(readDistribution(recipe.source.filename, dist, () => true))) {
+    // Look at every member's name without unpacking it: a whole source release (such as
+    // micropython-lib) is far bigger than the few files a recipe takes from it.
+    readDistribution(recipe.source.filename, dist, (name) => {
       if (/\.(so|pyd|dll|dylib)$/i.test(name)) throw new Error(`${recipe.id}: contains native code (${name})`);
-    }
+      return false;
+    });
     const base = `libraries/${recipe.id}-${recipe.version}/`;
     const entry: CatalogueEntry = {
       id: recipe.id,

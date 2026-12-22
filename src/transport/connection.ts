@@ -10,7 +10,7 @@
 
 import { signal, computed } from '@preact/signals';
 import type { ByteChannel } from './channel';
-import { RawRepl, delay } from './repl';
+import { RawRepl, delay, type Rejoin } from './repl';
 import { TransportError } from './errors';
 import { BoardFS, type ProgressInfo } from '../board/fs';
 import { identifyBoard, type BoardInfo } from '../board/identify';
@@ -53,6 +53,22 @@ export interface Context {
 /** Folder that holds project files while a program runs from the IDE. */
 export const RUN_DIR = '/.pico-ide/run';
 
+/** How long to wait for the Pico's serial port to come back after its USB setup changes. */
+export const REJOIN_TIMEOUT_MS = 20_000;
+
+/** Key events sent but not yet accepted by the port; more are dropped, so Stop is never stuck behind them. */
+const MAX_PENDING_KEYS = 16;
+
+export interface RunOptions {
+  softReset?: boolean;
+  workingDir?: string;
+  /**
+   * The program may change the Pico's USB setup, for example to act as a
+   * USB keyboard, so the serial port can drop and come back while it runs.
+   */
+  changesUsb?: boolean;
+}
+
 export class ConnectionManager {
   readonly state = signal<ConnectionState>('disconnected');
   readonly board = signal<BoardInfo | null>(null);
@@ -60,6 +76,8 @@ export class ConnectionManager {
   /** The most recent connection-level error, for the status area. */
   readonly error = signal<TransportError | null>(null);
   readonly isConnected = computed(() => ['ready', 'busy', 'running'].includes(this.state.value));
+  /** True while the serial port has dropped and is being found again. */
+  readonly rejoining = signal(false);
 
   private channel: ByteChannel | null = null;
   private repl: RawRepl | null = null;
@@ -68,6 +86,9 @@ export class ConnectionManager {
   private running: Promise<RunOutcome> | null = null;
   private runAbort: AbortController | null = null;
   private stopRequested = false;
+  private reopen: Rejoin | null = null;
+  private keysSent = false;
+  private pendingKeys = 0;
 
   constructor(private readonly console: ConsoleSink) {}
 
@@ -78,10 +99,11 @@ export class ConnectionManager {
    * failure the channel is closed and the error is rethrown; the project is
    * never touched (CON 03).
    */
-  async connect(open: () => Promise<ByteChannel>): Promise<BoardInfo> {
+  async connect(open: () => Promise<ByteChannel>, reopen?: Rejoin): Promise<BoardInfo> {
     if (this.channel) await this.disconnect();
     this.state.value = 'connecting';
     this.error.value = null;
+    this.reopen = reopen ?? null;
     try {
       const channel = await open();
       this.channel = channel;
@@ -89,6 +111,9 @@ export class ConnectionManager {
       this.repl = repl;
       repl.onUnsolicited = (chunk) => this.console.write(new TextDecoder().decode(chunk), 'output');
       repl.onLost = (err) => this.lost(err);
+      repl.onRejoin = (phase) => {
+        this.rejoining.value = phase === 'started';
+      };
       setStrayOutputSink((text) => this.console.write(text, 'output'));
       await repl.enterRawRepl();
       const board = await identifyBoard(repl);
@@ -130,9 +155,13 @@ export class ConnectionManager {
   }
 
   private async closeChannel(): Promise<void> {
-    const ch = this.channel;
+    const ch = this.repl?.activeChannel ?? this.channel;
+    const repl = this.repl;
     this.channel = null;
     this.repl = null;
+    this.rejoining.value = false;
+    // Stop waiting for a port that dropped: this close is on purpose.
+    repl?.abandon();
     this.fs = null;
     this.board.value = null;
     setStrayOutputSink(null);
@@ -143,6 +172,7 @@ export class ConnectionManager {
     const wasConnected = this.channel !== null;
     this.channel = null;
     this.repl = null;
+    this.rejoining.value = false;
     this.fs = null;
     this.board.value = null;
     this.operation.value = null;
@@ -210,6 +240,22 @@ export class ConnectionManager {
     return this.state.value === 'running';
   }
 
+  /**
+   * Let the port drop and come back while `fn` runs, if a rejoin is
+   * possible. Used only around soft resets and runs that may change the
+   * Pico's USB setup, so an unplugged Pico is still reported at once otherwise.
+   */
+  private async allowingRejoin<T>(repl: RawRepl, when: boolean, fn: () => Promise<T>): Promise<T> {
+    const reopen = this.reopen;
+    if (!when || !reopen) return fn();
+    repl.rejoin = (lost, error) => reopen(lost, error);
+    try {
+      return await fn();
+    } finally {
+      repl.rejoin = null;
+    }
+  }
+
   // ------------------------------------------------------------ programs
 
   /**
@@ -218,26 +264,20 @@ export class ConnectionManager {
    * own main.py is never replaced (RUN 01). The connection is held from
    * preparation to the end of the program, so nothing can run in between.
    */
-  async runProgram(
-    entrySource: string,
-    prepare: (ctx: Context) => Promise<void>,
-    opts: { softReset?: boolean; workingDir?: string } = {},
-  ): Promise<RunOutcome> {
+  async runProgram(entrySource: string, prepare: (ctx: Context) => Promise<void>, opts: RunOptions = {}): Promise<RunOutcome> {
     if (this.state.value === 'running') throw new TransportError('busy', 'A program is running');
     const release = await this.acquire();
     try {
       const { repl, fs, board } = this.requireConnection();
       const ctx = this.context(repl, fs, board, 'op.run.preparing');
       if (!repl.inRawRepl) await repl.enterRawRepl();
-      if (opts.softReset !== false) {
-        await repl.softReset((text) => this.console.write(text, 'output'));
-      }
+      if (opts.softReset !== false) await this.softResetHeld(repl);
       await prepare(ctx);
       if (opts.workingDir) {
         await execQuiet(repl, `__import__('os').chdir(${pyStr(opts.workingDir)})`);
       }
       this.operation.value = null;
-      return await this.runHeld(repl, entrySource, opts.workingDir ? '/' : undefined);
+      return await this.allowingRejoin(repl, !!opts.changesUsb, () => this.runHeld(repl, entrySource, opts.workingDir ? '/' : undefined));
     } catch (err) {
       throw toTransportError(err);
     } finally {
@@ -273,10 +313,20 @@ export class ConnectionManager {
     }
   }
 
+  /**
+   * Soft reset while holding the connection. If a program had changed the
+   * Pico's USB setup (even one that ran before the IDE connected), the reset
+   * changes it back and the port drops and comes back, so allow for that.
+   */
+  private async softResetHeld(repl: RawRepl): Promise<void> {
+    await this.allowingRejoin(repl, true, () => repl.softReset((text) => this.console.write(text, 'output')));
+  }
+
   /** Run code while already holding the connection; Stop can interrupt it. */
   private async runHeld(repl: RawRepl, code: string, restoreDir?: string): Promise<RunOutcome> {
     this.state.value = 'running';
     this.stopRequested = false;
+    this.keysSent = false;
     this.runAbort = new AbortController();
     const run = (async (): Promise<RunOutcome> => {
       try {
@@ -292,6 +342,13 @@ export class ConnectionManager {
             : 'error';
         return { ending, traceback: result.stderr };
       } finally {
+        if (this.keysSent && !repl.isLost) {
+          // Key presses that arrived after the program stopped reading them
+          // wait at the raw REPL prompt; Ctrl-C there clears them, so they
+          // are not taken as the start of the next command.
+          await repl.write([0x03]).catch(() => undefined);
+          this.keysSent = false;
+        }
         if (restoreDir && !repl.isLost) {
           await execQuiet(repl, `__import__('os').chdir(${pyStr(restoreDir)})`).catch(() => undefined);
         }
@@ -310,6 +367,22 @@ export class ConnectionManager {
   async sendInput(text: string): Promise<void> {
     if (!this.repl || this.state.value !== 'running') return;
     await this.repl.sendInput(text);
+  }
+
+  /**
+   * Send one key press or release from the computer's keyboard to the
+   * running program, as a single byte (see the key blocks). Dropped if
+   * nothing is running or the port is not keeping up.
+   */
+  sendKey(byte: number): void {
+    const repl = this.repl;
+    if (!repl || this.state.value !== 'running' || this.pendingKeys >= MAX_PENDING_KEYS) return;
+    this.keysSent = true;
+    this.pendingKeys++;
+    void repl
+      .write([byte])
+      .catch(() => undefined)
+      .finally(() => this.pendingKeys--);
   }
 
   /**
@@ -349,7 +422,7 @@ export class ConnectionManager {
       if (!stopped.acknowledged) return stopped;
     }
     await this.exclusive('op.restart', async (ctx) => {
-      await ctx.repl.softReset((text) => this.console.write(text, 'output'));
+      await this.softResetHeld(ctx.repl);
     });
     return { acknowledged: true };
   }
